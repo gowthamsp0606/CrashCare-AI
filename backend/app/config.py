@@ -35,6 +35,7 @@ def _parse_origins(value: str | None) -> List[str]:
             "http://127.0.0.1:3001",
             "http://localhost:5173",
             "http://127.0.0.1:5173",
+            "https://gowthamsp0606.github.io",
         ]
     return [origin.strip() for origin in value.split(",") if origin.strip()]
 
@@ -51,7 +52,9 @@ class Settings(BaseModel):
     database_url: str = Field(default="sqlite:///./crashcare.db")
     upload_dir: Path = Field(default=PROJECT_ROOT / "uploads")
     allowed_origins: List[str] = Field(default_factory=lambda: _parse_origins(None))
+    cors_allow_origin_regex: str | None = Field(default=None)
     simulation_mode: bool = Field(default=False)
+    auto_seed_demo: bool = Field(default=False)
 
     api_v1_prefix: str = Field(default="/api/v1")
     host: str = Field(default="127.0.0.1")
@@ -171,7 +174,9 @@ class Settings(BaseModel):
             database_url=os.getenv("DATABASE_URL", "sqlite:///./crashcare.db"),
             upload_dir=upload_dir,
             allowed_origins=_parse_origins(os.getenv("ALLOWED_ORIGINS")),
+            cors_allow_origin_regex=os.getenv("CORS_ALLOW_ORIGIN_REGEX") or None,
             simulation_mode=_parse_bool(os.getenv("SIMULATION_MODE"), default=False),
+            auto_seed_demo=_parse_bool(os.getenv("AUTO_SEED_DEMO"), default=False),
             api_v1_prefix=os.getenv("API_V1_PREFIX", "/api/v1"),
             host=os.getenv("HOST", "127.0.0.1"),
             port=int(os.getenv("PORT", "8000")),

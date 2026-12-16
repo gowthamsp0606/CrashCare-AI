@@ -84,6 +84,12 @@ export class ApiError extends Error {
 
 export function getApiBaseUrl(): string {
   if (typeof window !== 'undefined') {
+    const queryParam = new URLSearchParams(window.location.search).get('api');
+    if (queryParam && /^https?:\/\//i.test(queryParam.trim())) {
+      const normalized = queryParam.trim().replace(/\/+$/, '');
+      window.localStorage.setItem(API_URL_STORAGE_KEY, normalized);
+      return normalized;
+    }
     const custom = window.localStorage.getItem(API_URL_STORAGE_KEY);
     if (custom && custom.trim()) {
       return custom.trim().replace(/\/+$/, '');

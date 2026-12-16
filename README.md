@@ -1,6 +1,21 @@
 # CrashCare AI
 
-**CrashCare AI** is an intelligent post-crash emergency response coordination platform designed around multi-source accident intelligence and real-time emergency dispatch coordination.
+**CrashCare AI** is an AI-powered injury-aware post-crash emergency response and trauma coordination platform combining multi-source accident evidence fusion, capability-first ambulance & hospital matching, and real-geography OSRM/OpenStreetMap routing.
+
+## Live Demo & Free Cloud Hosting
+
+- **GitHub Repository**: https://github.com/gowthamsp0606/CrashCare-AI
+- **Frontend (GitHub Pages — Static Next.js Workflow Included)**: `https://gowthamsp0606.github.io/CrashCare-AI/`
+  - Workflow file: [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml)
+  - Enable once in GitHub: **Repository Settings → Pages → Source: GitHub Actions**.
+  - Set optional repository variable **`NEXT_PUBLIC_API_BASE_URL`** in **Settings → Secrets and variables → Actions → Variables** to point the hosted frontend to your live FastAPI URL (or pass `?api=<BACKEND_URL>` in the browser address bar, or update it in the **Settings** tab inside the app).
+- **Backend (`FastAPI + YOLOv8 + SQLite` — Free 16 GB RAM Docker Host via Hugging Face Spaces)**:
+  - GitHub Pages serves static HTML/JS/CSS only and cannot execute Python, FastAPI, SQLite, or YOLOv8.
+  - Because `ultralytics` + PyTorch requires more than typical 512 MB free tiers, host the root [`Dockerfile`](Dockerfile) for **free (16 GB RAM / 2 vCPU)** on **[Hugging Face Spaces](https://huggingface.co/spaces)**:
+    1. Create a new Space → SDK: **Docker (Blank)** → Public.
+    2. Push or mirror this repository (includes `Dockerfile`, port `7860`, `AUTO_SEED_DEMO=true`, CPU PyTorch, and CORS pre-configured for `*.github.io` & `*.vercel.app`).
+    3. Copy the Space URL (`https://<username>-<space-name>.hf.space`) into GitHub repo variable `NEXT_PUBLIC_API_BASE_URL` (or deploy [`frontend/`](frontend) free on **Vercel** with `NEXT_PUBLIC_API_BASE_URL` set).
+- **Judge Reviewer Access Token (Demo Mode)**: `crashcare-demo-token` (or set `ADMIN_ACCESS_TOKEN` in your backend host environment). Enter it in **Settings → Reviewer Access Session** to test human-in-the-loop approvals, responder assessments, dispatch approvals, and pre-alerts.
 
 ## Architecture Overview
 

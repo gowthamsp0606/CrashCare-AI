@@ -14,11 +14,34 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from backend.app.config import Settings, get_settings
-from backend.app.database import check_database_connection, init_db
+from backend.app.database import SessionLocal, check_database_connection, init_db
 from backend.app.routes import api_router
 from backend.app.schemas.common import ErrorResponse, HealthResponse, RootResponse
 
 logger = logging.getLogger(__name__)
+
+
+def _seed_demo_if_empty() -> None:
+    """Populate initial demo records in an empty container when AUTO_SEED_DEMO is enabled."""
+    try:
+        from backend.app.models.ambulance import Ambulance
+        from backend.app.models.hospital import Hospital
+        from backend.app.models.incident import Incident
+        from backend.app.services.accident_dataset_service import ensure_baseline_morth_loaded
+        from simulation.ambulance_scenarios import seed_demo_ambulance_fleet
+        from simulation.hospital_scenarios import seed_demo_hospital_network
+        from simulation.seed_data import run_scenario_a_head_injury
+
+        with SessionLocal() as db:
+            ensure_baseline_morth_loaded(db)
+            if db.query(Ambulance).count() == 0:
+                seed_demo_ambulance_fleet(db)
+            if db.query(Hospital).count() == 0:
+                seed_demo_hospital_network(db)
+            if db.query(Incident).count() == 0:
+                run_scenario_a_head_injury(db)
+    except Exception as exc:  # pragma: no cover - defensive startup guard
+        logger.warning("Optional AUTO_SEED_DEMO skipped: %s", exc)
 
 
 @asynccontextmanager
@@ -27,6 +50,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     init_db()
+    if settings.auto_seed_demo:
+        _seed_demo_if_empty()
     yield
 
 
@@ -119,6 +144,7 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
+        allow_origin_regex=settings.cors_allow_origin_regex,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],

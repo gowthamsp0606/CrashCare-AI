@@ -1,0 +1,678 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  Ambulance,
+  ArrowRight,
+  Building2,
+  FlaskConical,
+  Globe,
+  HeartPulse,
+  MapPin,
+  RefreshCw,
+  ShieldAlert,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useCommandCentre } from '@/context/CommandCentreContext';
+import { crashcareService } from '@/services/crashcareService';
+import type {
+  AccidentStatisticsResponse,
+  AmbulanceRead,
+  DispatchRecommendationResponse,
+  DispatchRecordRead,
+  EvidencePublicRead,
+  ExternalDataStatusResponse,
+  FusionReplayResponse,
+  HospitalRead,
+  HospitalRecommendationResponse,
+  IncidentIntelligenceResponse,
+  MappedFacilityRead,
+  RegionPreset,
+} from '@/types/crashcare';
+import { formatCoords, formatRelativeAge } from '@/utils/formatters';
+import { Card, ExpandableDetail, SectionHeader } from '@/components/ui/Card';
+import { IncidentWorkflowStepper } from '@/components/ui/IncidentWorkflowStepper';
+import { MetricCard } from '@/components/ui/MetricCard';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBanner';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  TacticalCoordinateMap,
+  type MapMarker,
+  type MapRouteOverlay,
+} from '@/components/ui/TacticalCoordinateMap';
+
+export function OverviewView() {
+  const {
+    summary,
+    incidents,
+    selectedIncidentId,
+    setActiveSection,
+    setSelectedIncidentId,
+    openIncidentWorkspace,
+    health,
+    refreshNonce,
+  } = useCommandCentre();
+
+  const [ambulances, setAmbulances] = useState<AmbulanceRead[]>([]);
+  const [hospitals, setHospitals] = useState<HospitalRead[]>([]);
+  const [dispatches, setDispatches] = useState<DispatchRecordRead[]>([]);
+  const [events, setEvents] = useState<EvidencePublicRead[]>([]);
+  const [replay, setReplay] = useState<FusionReplayResponse | null>(null);
+  const [hospitalRecs, setHospitalRecs] = useState<HospitalRecommendationResponse[]>([]);
+  const [dispatchRecs, setDispatchRecs] = useState<Record<number, DispatchRecommendationResponse>>({});
+  const [intelMap, setIntelMap] = useState<Record<number, IncidentIntelligenceResponse>>({});
+  const [externalStatus, setExternalStatus] = useState<ExternalDataStatusResponse | null>(null);
+  const [morthStats, setMorthStats] = useState<AccidentStatisticsResponse | null>(null);
+  const [osmFacilities, setOsmFacilities] = useState<MappedFacilityRead[]>([]);
+  const [regions, setRegions] = useState<RegionPreset[]>([]);
+  const [activeRegionCode, setActiveRegionCode] = useState<string>('SALEM');
+  const [refreshingExternal, setRefreshingExternal] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const selectedRegion = regions.find((r) => r.region_code === activeRegionCode);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const regConfig = await crashcareService.getGeoRegions().catch(() => null);
+      if (regConfig?.regions) setRegions(regConfig.regions);
+      const regionMatch = regConfig?.regions.find((r) => r.region_code === activeRegionCode);
+      const centerLat = regionMatch?.latitude ?? incidents[0]?.latitude ?? 11.6643;
+      const centerLon = regionMatch?.longitude ?? incidents[0]?.longitude ?? 78.1460;
+
+      const [ambs, hosps, disps, evs, rep, extSt, morth, osm] = await Promise.all([
+        crashcareService.listAmbulances(),
+        crashcareService.listHospitals(),
+        crashcareService.listDispatches(),
+        crashcareService.listEvents({ limit: 150 }),
+        crashcareService.getFusionReplay(),
+        crashcareService.getExternalDataStatus().catch(() => null),
+        crashcareService.getAccidentStatistics().catch(() => null),
+        crashcareService
+          .discoverOSMHospitals({ lat: centerLat, lon: centerLon, delta_deg: 0.05, limit: 25 })
+          .catch(() => null),
+      ]);
+
+      setAmbulances(ambs);
+      setHospitals(hosps);
+      setDispatches(disps);
+      setEvents(evs.items);
+      setReplay(rep);
+      setExternalStatus(extSt);
+      setMorthStats(morth);
+      setOsmFacilities(osm?.facilities || []);
+
+      const topIncs = incidents.slice(0, 6);
+      const [recResults, intelResults, ambRecResults] = await Promise.all([
+        Promise.all(topIncs.map((i) => crashcareService.getHospitalRecommendation(i.id).catch(() => null))),
+        Promise.all(topIncs.map((i) => crashcareService.getIncidentIntelligence(i.id).catch(() => null))),
+        Promise.all(topIncs.map((i) => crashcareService.getDispatchRecommendation(i.id).catch(() => null))),
+      ]);
+      setHospitalRecs(recResults.filter((r): r is HospitalRecommendationResponse => r !== null));
+      const nextIntel: Record<number, IncidentIntelligenceResponse> = {};
+      intelResults.forEach((it) => {
+        if (it) nextIntel[it.incident_id] = it;
+      });
+      setIntelMap(nextIntel);
+      const nextDispRecs: Record<number, DispatchRecommendationResponse> = {};
+      ambRecResults.forEach((dr) => {
+        if (dr) nextDispRecs[dr.incident_id] = dr;
+      });
+      setDispatchRecs(nextDispRecs);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load command centre');
+    } finally {
+      setLoading(false);
+    }
+  }, [incidents, activeRegionCode]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData, refreshNonce]);
+
+  const handleRefreshRegionExternal = async () => {
+    setRefreshingExternal(true);
+    try {
+      await crashcareService.refreshExternalData({
+        latitude: selectedRegion?.latitude ?? 11.6643,
+        longitude: selectedRegion?.longitude ?? 78.1460,
+        delta_deg: selectedRegion?.default_delta_deg ?? 0.05,
+        refresh_overpass: true,
+        refresh_data_gov_in: false,
+      });
+      await loadData();
+    } finally {
+      setRefreshingExternal(false);
+    }
+  };
+
+  // Metrics strictly derived from live SQLite & coordination engines
+  const activeIncidentForStepper = incidents.find((i) => i.id === selectedIncidentId) || incidents[0];
+  const activeIncEvents = activeIncidentForStepper
+    ? events.filter((e) => e.linked_incident_id === activeIncidentForStepper.id)
+    : [];
+  const activeIncIntel = activeIncidentForStepper ? intelMap[activeIncidentForStepper.id] : undefined;
+  const activeIncDispatch = activeIncidentForStepper
+    ? dispatches.find((d) => d.incident_id === activeIncidentForStepper.id)
+    : undefined;
+  const activeIncDispatchRec = activeIncidentForStepper
+    ? dispatchRecs[activeIncidentForStepper.id]
+    : undefined;
+  const activeIncHospRec = activeIncidentForStepper
+    ? hospitalRecs.find((r) => r.incident_id === activeIncidentForStepper.id)
+    : undefined;
+
+  const activeIncidentsCount = incidents.length;
+  const incidentsRequiringReviewCount = incidents.filter((inc) => {
+    const incEv = events.filter((e) => e.linked_incident_id === inc.id);
+    const hasUnverifiedEv = incEv.some(
+      (e) => e.processing_status === 'UNVERIFIED' || e.processing_status === 'PENDING_REVIEW' || e.processing_status === 'CONFLICTING'
+    );
+    const intel = intelMap[inc.id];
+    const clinicalPending = intel && intel.clinical_review_status !== 'CLINICAL_REVIEW_RECORDED';
+    return inc.status === 'OPEN' || inc.status === 'UNVERIFIED' || hasUnverifiedEv || Boolean(clinicalPending);
+  }).length;
+
+  const availableAmbulances = ambulances.filter((a) => a.availability === 'AVAILABLE').length;
+  const eligibleAmbulancesCount = activeIncDispatchRec
+    ? (activeIncDispatchRec.recommended_ambulance ? 1 : 0) + activeIncDispatchRec.alternative_eligible_ambulances.length
+    : 0;
+  const matchedHospitalsCount = activeIncHospRec
+    ? (activeIncHospRec.recommended_hospital ? 1 : 0) + activeIncHospRec.alternative_hospitals.length
+    : 0;
+
+  // Map markers & routes
+  const mapMarkers = useMemo<MapMarker[]>(() => {
+    const items: MapMarker[] = [];
+    for (const inc of incidents) {
+      items.push({
+        id: `inc-${inc.id}`,
+        label: `Incident #${inc.id} · ${inc.priority}`,
+        subtitle: `${inc.incident_type} (${inc.status})`,
+        kind: 'incident',
+        latitude: inc.latitude,
+        longitude: inc.longitude,
+        selected: activeIncidentForStepper?.id === inc.id,
+        isSimulation: inc.simulation_mode,
+      });
+    }
+    for (const amb of ambulances) {
+      items.push({
+        id: `amb-${amb.id}`,
+        label: amb.vehicle_registration || amb.vehicle_number,
+        subtitle: `${amb.category} · ${amb.availability} (${amb.is_simulation ? 'SIMULATION' : 'REGISTRY'})`,
+        kind: 'ambulance',
+        latitude: amb.latitude,
+        longitude: amb.longitude,
+        eligible: amb.availability === 'AVAILABLE',
+        selected: activeIncDispatchRec?.recommended_ambulance?.ambulance_id === amb.id,
+        isSimulation: amb.is_simulation,
+      });
+    }
+    for (const h of hospitals) {
+      const isSelected =
+        activeIncHospRec?.selected_hospital_id === h.id ||
+        activeIncHospRec?.recommended_hospital?.hospital_id === h.id;
+      items.push({
+        id: `hosp-${h.id}`,
+        label: h.name,
+        subtitle: `${h.hospital_type} · ${h.readiness_status} (${h.is_simulation ? 'SIMULATION' : h.data_source})`,
+        kind: 'hospital',
+        latitude: h.latitude,
+        longitude: h.longitude,
+        eligible: h.readiness_status === 'VERIFIED_AVAILABLE',
+        selected: Boolean(isSelected),
+        isSimulation: h.is_simulation,
+      });
+    }
+    for (const osm of osmFacilities) {
+      if (!osm.linked_hospital_id) {
+        items.push({
+          id: `osm-${osm.id}`,
+          label: osm.name,
+          subtitle: `${osm.source_id} · Clinical Readiness UNKNOWN`,
+          kind: 'hospital',
+          latitude: osm.latitude,
+          longitude: osm.longitude,
+          eligible: false,
+          isSimulation: false,
+        });
+      }
+    }
+    return items;
+  }, [incidents, ambulances, hospitals, osmFacilities, activeIncidentForStepper, activeIncDispatchRec, activeIncHospRec]);
+
+  const mapRoutes = useMemo<MapRouteOverlay[]>(() => {
+    const activeInc = activeIncidentForStepper;
+    if (!activeInc) return [];
+    const routes: MapRouteOverlay[] = [];
+
+    if (activeIncDispatchRec?.recommended_ambulance) {
+      const amb = activeIncDispatchRec.recommended_ambulance;
+      routes.push({
+        id: `cmd-amb-route-${amb.ambulance_id}`,
+        label: `${amb.vehicle_registration} -> Incident #${activeInc.id}`,
+        fromLat: amb.latitude,
+        fromLon: amb.longitude,
+        toLat: activeInc.latitude,
+        toLon: activeInc.longitude,
+        distanceKm: amb.route_distance_km,
+        etaMin: amb.estimated_travel_time_min,
+        source: amb.travel_time_source,
+        isLiveTraffic: amb.is_live_traffic,
+        geometry: amb.route_geometry ?? null,
+        tone: 'ambulance',
+      });
+    }
+
+    if (activeIncHospRec?.recommended_hospital) {
+      const rec = activeIncHospRec.recommended_hospital;
+      routes.push({
+        id: `cmd-hosp-route-${rec.hospital_id}`,
+        label: `Incident #${activeInc.id} -> ${rec.name}`,
+        fromLat: activeInc.latitude,
+        fromLon: activeInc.longitude,
+        toLat: rec.latitude,
+        toLon: rec.longitude,
+        distanceKm: rec.route_distance_km,
+        etaMin: rec.estimated_travel_time_min,
+        source: rec.travel_time_source,
+        isLiveTraffic: rec.is_live_traffic,
+        geometry: rec.route_geometry ?? null,
+        tone: 'hospital',
+      });
+    }
+    return routes;
+  }, [activeIncidentForStepper, activeIncDispatchRec, activeIncHospRec]);
+
+  const evidenceSourceData = useMemo(() => {
+    const counts = { CCTV: 0, IOT: 0, WITNESS: 0 };
+    for (const ev of events) {
+      if (ev.source_type === 'CCTV') counts.CCTV += 1;
+      else if (ev.source_type === 'IOT') counts.IOT += 1;
+      else if (ev.source_type === 'WITNESS') counts.WITNESS += 1;
+    }
+    return [
+      { name: 'CCTV AI', count: counts.CCTV, fill: '#1B3A52' },
+      { name: 'IoT Sensors', count: counts.IOT, fill: '#168C83' },
+      { name: 'Witness', count: counts.WITNESS, fill: '#5A9EC0' },
+    ];
+  }, [events]);
+
+  if (loading && !summary && incidents.length === 0) {
+    return <LoadingState message="Connecting to CrashCare AI Command Centre..." />;
+  }
+
+  if (error) {
+    return <ErrorState message={error} onRetry={() => void loadData()} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Executive Command Centre Header */}
+      <SectionHeader
+        title="Emergency Response Command Centre"
+        subtitle="One connected view of incident intelligence, emergency resources and trauma coordination."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {regions.length > 0 && (
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF1] bg-white px-3 py-1.5 shadow-soft">
+                <Globe className="h-3.5 w-3.5 text-[#168C83]" aria-hidden="true" />
+                <select
+                  aria-label="Operational region preset"
+                  value={activeRegionCode}
+                  onChange={(e) => setActiveRegionCode(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-deep-navy focus:outline-none"
+                >
+                  {regions.map((reg) => (
+                    <option key={reg.region_code} value={reg.region_code}>
+                      {reg.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleRefreshRegionExternal()}
+              disabled={refreshingExternal}
+              className="cc-btn-secondary text-xs py-2"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${refreshingExternal ? 'animate-spin' : ''}`} />
+              {refreshingExternal ? 'Syncing OSM...' : 'Refresh Map'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('simulation')}
+              className="cc-btn-teal text-xs py-2"
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              Simulation Lab
+            </button>
+          </div>
+        }
+      />
+
+      {/* Compact Operational Summary (4 Metrics Max) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <MetricCard
+          title="Active Incidents"
+          value={activeIncidentsCount}
+          subtitle={`${incidents.filter((i) => i.simulation_mode).length} simulation · ${
+            incidents.filter((i) => !i.simulation_mode).length
+          } operational`}
+          icon={AlertTriangle}
+          tone={activeIncidentsCount > 0 ? 'red' : 'navy'}
+          sourceLabel="SQLite Registry"
+        />
+        <MetricCard
+          title="Incidents Requiring Review"
+          value={incidentsRequiringReviewCount}
+          subtitle={`${events.filter((e) => e.processing_status === 'UNVERIFIED').length} unverified evidence item(s)`}
+          icon={ShieldAlert}
+          tone="amber"
+          sourceLabel="Human Verification Gate"
+        />
+        <MetricCard
+          title="Eligible Ambulances"
+          value={eligibleAmbulancesCount}
+          subtitle={
+            activeIncidentForStepper
+              ? `${availableAmbulances} available / ${ambulances.length} fleet · Inc #${activeIncidentForStepper.id}`
+              : `${ambulances.length} registered fleet units`
+          }
+          icon={Ambulance}
+          tone="blue"
+          badge="SIMULATION"
+          sourceLabel="Capability Matching"
+        />
+        <MetricCard
+          title="Suitable Hospitals"
+          value={matchedHospitalsCount}
+          subtitle={
+            activeIncidentForStepper
+              ? `${hospitals.length} verified · ${osmFacilities.length} OSM · Inc #${activeIncidentForStepper.id}`
+              : `${hospitals.length} verified · ${osmFacilities.length} OSM mapped`
+          }
+          icon={Building2}
+          tone="teal"
+          sourceLabel="OSM + Clinical Registry"
+        />
+      </div>
+
+      {/* Main 2-Column Command View: Clustered Map (Left) + Active Incident Feed (Right) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-7">
+          <TacticalCoordinateMap
+            markers={mapMarkers}
+            routes={mapRoutes}
+            height={420}
+            title={`Geographical Operations Map — ${selectedRegion?.name || 'Salem, Tamil Nadu'}`}
+            subtitle="Clustered facilities, registered simulation fleet, incident coordinates & OSRM route overlays."
+            showLayerControls
+          />
+        </div>
+
+        <Card className="xl:col-span-5">
+          <div className="flex items-center justify-between mb-3.5">
+            <div>
+              <h2 className="text-base font-bold text-deep-navy">Active Incident Feed</h2>
+              <p className="text-xs text-charcoal/70">Select an incident to coordinate response or open full workspace</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveSection('incidents')}
+              className="text-xs font-semibold text-[#168C83] hover:underline inline-flex items-center gap-1 shrink-0"
+            >
+              All Incidents <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {incidents.length === 0 ? (
+            <EmptyState
+              title="No Incidents Active"
+              description="Ingest an event or launch a scenario from Simulation Lab to begin."
+            />
+          ) : (
+            <div className="space-y-2.5 max-h-[410px] overflow-y-auto pr-1">
+              {incidents.slice(0, 8).map((inc) => {
+                const incEvents = events.filter((e) => e.linked_incident_id === inc.id);
+                const verifiedCount = incEvents.filter((e) => e.processing_status === 'VERIFIED').length;
+                const intel = intelMap[inc.id];
+                const topConcern = intel?.injury_concerns?.[0]?.category;
+                const hRec = hospitalRecs.find((r) => r.incident_id === inc.id);
+                const isSelected = activeIncidentForStepper?.id === inc.id;
+                const stageText = hRec?.hospital_response_status === 'ARRIVAL_CONFIRMED'
+                  ? 'Handover Confirmed'
+                  : hRec?.status === 'DESTINATION_SELECTED'
+                    ? 'Hospital Selected'
+                    : hRec?.status === 'NO_SUITABLE_HOSPITAL'
+                      ? 'Hospital Escalation'
+                      : intel?.clinical_review_status === 'CLINICAL_REVIEW_RECORDED'
+                        ? 'Clinical Reviewed'
+                        : 'Evidence Triage';
+
+                return (
+                  <div
+                    key={inc.id}
+                    className={`rounded-xl border p-3.5 transition-all ${
+                      isSelected
+                        ? 'border-powder-blue bg-light-powder/45'
+                        : 'border-[#E2ECF2] bg-[#FAFDFE] hover:bg-light-powder/25'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold text-deep-navy">Incident #{inc.id}</span>
+                        <StatusBadge label={inc.priority} />
+                        <StatusBadge label={stageText} tone={hRec?.status === 'NO_SUITABLE_HOSPITAL' ? 'amber' : 'navy'} />
+                        {inc.simulation_mode && <StatusBadge label="SIMULATION" tone="amber" />}
+                      </div>
+                      <span className="text-[11px] text-charcoal/65 shrink-0">
+                        {formatRelativeAge(inc.updated_at)}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-charcoal/80">
+                      <span className="inline-flex items-center gap-1 font-mono">
+                        <MapPin className="h-3.5 w-3.5 text-[#168C83]" aria-hidden="true" />
+                        {formatCoords(inc.latitude, inc.longitude)}
+                      </span>
+                      <span>
+                        Evidence: <strong>{verifiedCount}/{incEvents.length}</strong> verified
+                      </span>
+                    </div>
+
+                    {topConcern && (
+                      <p className="mt-1.5 text-xs font-medium text-deep-navy inline-flex items-center gap-1">
+                        <HeartPulse className="h-3.5 w-3.5 text-red-700 shrink-0" aria-hidden="true" />
+                        {topConcern.replace(/_/g, ' ')} (requires clinical review)
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIncidentId(inc.id)}
+                        className="text-xs font-semibold text-charcoal/80 hover:text-deep-navy px-2 py-1 rounded-lg hover:bg-white"
+                      >
+                        {isSelected ? 'Focused on Map' : 'Focus Map'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openIncidentWorkspace(inc.id, 'overview')}
+                        className="cc-btn-secondary py-1 px-3 text-xs"
+                      >
+                        View Details <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Horizontal 6-Stage Response Timeline */}
+      {activeIncidentForStepper && (
+        <IncidentWorkflowStepper
+          incidentId={activeIncidentForStepper.id}
+          onNavigate={setActiveSection}
+          data={{
+            incidentStatus: activeIncidentForStepper.status,
+            evidenceTotalCount: activeIncEvents.length,
+            evidenceVerifiedCount: activeIncEvents.filter((e) => e.processing_status === 'VERIFIED').length,
+            clinicalReviewStatus: activeIncIntel?.clinical_review_status,
+            ambulanceStatus: activeIncDispatchRec?.status || activeIncDispatch?.status,
+            hospitalStatus: activeIncHospRec?.status,
+            preAlertStatus: activeIncHospRec?.hospital_response_status,
+          }}
+        />
+      )}
+
+      {/* Bottom Operational Insights & Historical Context */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Evidence & Pipeline Overview */}
+        <Card className="lg:col-span-4">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h3 className="text-sm font-bold text-deep-navy">Evidence & Activity</h3>
+              <p className="text-xs text-charcoal/70">Live source mix & fusion proposals</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveSection('analytics')}
+              className="text-xs font-semibold text-[#168C83] hover:underline"
+            >
+              Analytics
+            </button>
+          </div>
+          <div className="h-44 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={evidenceSourceData} margin={{ top: 6, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF2" />
+                <XAxis dataKey="name" tick={{ fill: '#36454F', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
+                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]} name="Evidence Items">
+                  {evidenceSourceData.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.fill} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-[11px] text-charcoal/70 mt-2">
+            Proposals reviewed: <strong>{replay?.proposals.length ?? 0}</strong> · Audit entries:{' '}
+            <strong>{summary?.total_audit_logs ?? 0}</strong>
+          </p>
+        </Card>
+
+        {/* MoRTH Historical Trends */}
+        <Card className="lg:col-span-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-deep-navy">Historical Accident Baseline</h3>
+                <StatusBadge label="MoRTH 2022" tone="slate" />
+              </div>
+              <p className="text-xs text-charcoal/70 mt-0.5">Official road crash statistics (not live crash alerts)</p>
+            </div>
+          </div>
+          {morthStats && morthStats.records.length > 0 ? (
+            <>
+              <div className="h-44 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={morthStats.records.filter((r) => r.state_ut !== 'All India')}
+                    margin={{ top: 6, right: 8, left: -10, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF2" />
+                    <XAxis dataKey="state_ut" tick={{ fill: '#36454F', fontSize: 11 }} />
+                    <YAxis tick={{ fill: '#36454F', fontSize: 11 }} />
+                    <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
+                    <Bar dataKey="total_accidents" fill="#1B3A52" radius={[5, 5, 0, 0]} name="Total Accidents" />
+                    <Bar dataKey="persons_killed" fill="#168C83" radius={[5, 5, 0, 0]} name="Fatalities" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <ExpandableDetail title="Source attribution" className="mt-2.5">
+                <p className="text-xs text-charcoal/80">{morthStats.disclaimer}</p>
+              </ExpandableDetail>
+            </>
+          ) : (
+            <EmptyState
+              title="Historical Statistics Not Loaded"
+              description="Sync external data from Settings to inspect MoRTH statistics."
+            />
+          )}
+        </Card>
+
+        {/* System & External Provider Health */}
+        <Card className="lg:col-span-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-deep-navy flex items-center gap-1.5">
+              <Activity className="h-4 w-4 text-[#168C83]" /> System Health
+            </h3>
+            <button
+              type="button"
+              onClick={() => setActiveSection('settings')}
+              className="text-xs font-semibold text-[#168C83] hover:underline"
+            >
+              Settings
+            </button>
+          </div>
+          <div className="rounded-xl border border-[#E2ECF2] bg-[#FAFDFE] p-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-charcoal/70">Backend API</span>
+              <StatusBadge label={health?.status === 'healthy' ? 'HEALTHY' : 'OFFLINE'} />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-charcoal/70">SQLite DB</span>
+              <StatusBadge label={health?.database === 'connected' ? 'CONNECTED' : 'UNKNOWN'} />
+            </div>
+          </div>
+          {externalStatus && (
+            <div className="space-y-1.5">
+              {externalStatus.providers.map((p) => (
+                <div
+                  key={p.provider_name}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E2ECF2] px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-medium text-deep-navy truncate">
+                    {p.provider_name.replace('OPENSTREETMAP_', 'OSM ').replace('_GOV_IN', '')}
+                  </span>
+                  <span
+                    className={`font-bold shrink-0 ${
+                      p.status === 'HEALTHY' || p.status === 'HISTORICAL_READY'
+                        ? 'text-[#168C83]'
+                        : p.status === 'STALE_CACHE'
+                          ? 'text-amber-700'
+                          : 'text-red-700'
+                    }`}
+                  >
+                    {p.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

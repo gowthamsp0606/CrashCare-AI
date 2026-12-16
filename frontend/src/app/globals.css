@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  background-color: #F6F9FB;
+  color: #1B3A52;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #168C83;
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #E6F3F8;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #B0D4E3;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #1B3A52;
+}
+
+@layer components {
+  .cc-card {
+    @apply bg-white rounded-2xl border border-[#E2ECF2] shadow-card transition-shadow duration-200;
+  }
+
+  .cc-card-interactive {
+    @apply bg-white rounded-2xl border border-[#E2ECF2] shadow-card hover:shadow-card-hover hover:border-powder-blue transition-all duration-200;
+  }
+
+  .cc-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-deep-navy px-4 py-2 text-sm font-semibold text-white shadow-soft transition-all duration-150 hover:bg-[#234864] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-teal {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#168C83] px-4 py-2 text-sm font-semibold text-white shadow-soft transition-all duration-150 hover:bg-[#11736B] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2 text-sm font-semibold text-white shadow-soft transition-all duration-150 hover:bg-red-800 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-[#C8DEE9] bg-white px-4 py-2 text-sm font-semibold text-deep-navy transition-all duration-150 hover:bg-[#E6F3F8] hover:border-deep-navy/40 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cc-input {
+    @apply w-full rounded-xl border border-[#CFE3EE] bg-white px-3.5 py-2 text-sm text-deep-navy placeholder:text-charcoal/50 focus:border-[#168C83] focus:outline-none focus:ring-2 focus:ring-[#168C83]/20 transition-shadow;
+  }
+
+  .cc-label {
+    @apply block text-[11px] font-bold uppercase tracking-wider text-charcoal/75 mb-1.5;
+  }
+}
+
+@media print {
+  aside,
+  header,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

@@ -1,0 +1,169 @@
+"""FastAPI application entry point for CrashCare AI."""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
+
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+
+from backend.app.config import Settings, get_settings
+from backend.app.database import check_database_connection, init_db
+from backend.app.routes import api_router
+from backend.app.schemas.common import ErrorResponse, HealthResponse, RootResponse
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Initialize required directories and database schema on startup."""
+    settings = get_settings()
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    init_db()
+    yield
+
+
+def _register_exception_handlers(app: FastAPI, settings: Settings) -> None:
+    """Attach centralized JSON exception handlers to the FastAPI app."""
+
+    @app.exception_handler(HTTPException)
+    async def http_exception_handler(
+        request: Request,
+        exc: HTTPException,
+    ) -> JSONResponse:
+        payload = ErrorResponse(
+            error="HTTPException",
+            detail=exc.detail,
+            status_code=exc.status_code,
+            path=request.url.path,
+        )
+        return JSONResponse(status_code=exc.status_code, content=payload.model_dump())
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_exception_handler(
+        request: Request,
+        exc: RequestValidationError,
+    ) -> JSONResponse:
+        payload = ErrorResponse(
+            error="ValidationError",
+            detail=jsonable_encoder(exc.errors()),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            path=request.url.path,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=payload.model_dump(),
+        )
+
+    @app.exception_handler(SQLAlchemyError)
+    async def sqlalchemy_exception_handler(
+        request: Request,
+        exc: SQLAlchemyError,
+    ) -> JSONResponse:
+        logger.exception("Database error on %s", request.url.path, exc_info=exc)
+        detail = str(exc) if settings.debug else "A database error occurred."
+        payload = ErrorResponse(
+            error="DatabaseError",
+            detail=detail,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            path=request.url.path,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=payload.model_dump(),
+        )
+
+    @app.exception_handler(Exception)
+    async def unhandled_exception_handler(
+        request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
+        logger.exception("Unhandled server error on %s", request.url.path, exc_info=exc)
+        detail = str(exc) if settings.debug else "An internal server error occurred."
+        payload = ErrorResponse(
+            error="InternalServerError",
+            detail=detail,
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            path=request.url.path,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content=payload.model_dump(),
+        )
+
+
+def create_app() -> FastAPI:
+    """Create and configure the CrashCare AI FastAPI application."""
+    settings = get_settings()
+
+    application = FastAPI(
+        title=settings.app_name,
+        version=settings.app_version,
+        description=(
+            "CrashCare AI backend API for multi-source accident intelligence "
+            "and emergency response coordination."
+        ),
+        docs_url="/docs",
+        redoc_url="/redoc",
+        openapi_url="/openapi.json",
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    _register_exception_handlers(application, settings)
+
+    @application.get(
+        "/",
+        response_model=RootResponse,
+        tags=["System"],
+        summary="Service root status",
+    )
+    def read_root() -> RootResponse:
+        """Return project metadata and running status."""
+        return RootResponse(
+            project=settings.project_name,
+            status="running",
+        )
+
+    @application.get(
+        "/health",
+        response_model=HealthResponse,
+        tags=["System"],
+        summary="Service and database health check",
+    )
+    def health_check() -> JSONResponse:
+        """Execute a live database probe and return real health status."""
+        is_connected, error_message = check_database_connection()
+        if is_connected:
+            payload = HealthResponse(status="healthy", database="connected")
+            return JSONResponse(
+                status_code=status.HTTP_200_OK,
+                content=payload.model_dump(),
+            )
+
+        logger.error("Health check database probe failed: %s", error_message)
+        payload = HealthResponse(status="unhealthy", database="disconnected")
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content=payload.model_dump(),
+        )
+
+    application.include_router(api_router, prefix=settings.api_v1_prefix)
+    return application
+
+
+app = create_app()

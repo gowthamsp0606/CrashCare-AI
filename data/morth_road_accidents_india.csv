@@ -1,0 +1,7 @@
+state_ut,district,year,total_accidents,persons_killed,persons_injured,severity_per_100,road_category,primary_cause,source_name,publication_date
+All India,ALL_DISTRICTS,2022,461312,168491,443366,36.5,ALL_ROADS,Over-speeding (71.2% of violation deaths),MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30
+Tamil Nadu,ALL_DISTRICTS,2022,64105,17884,65000,27.9,ALL_ROADS,Speeding & National/State Highway Crashes,MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30
+Kerala,ALL_DISTRICTS,2022,43910,4317,49000,9.8,ALL_ROADS,Two-wheeler & Urban Corridor Density,MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30
+Uttar Pradesh,ALL_DISTRICTS,2022,41746,22595,28000,54.1,ALL_ROADS,Highest Fatality Share Nationwide (13.4%),MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30
+Karnataka,ALL_DISTRICTS,2022,39762,11702,48000,29.4,ALL_ROADS,Two-wheeler & Arterial Highway Collisions,MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30
+Maharashtra,ALL_DISTRICTS,2022,33383,15224,29000,45.6,ALL_ROADS,National Highway & Expressway Collisions,MoRTH Transport Research Wing - Road Accidents in India 2022,2023-10-30

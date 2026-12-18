@@ -217,4 +217,3 @@ Honest operational boundaries documented for evaluators:
 | Member | GitHub / Contact | Contributions |
 |---|---|---|
 | **Gowtham SP** | [@gowthamsp0606](https://github.com/gowthamsp0606) (`gowtham06062007@gmail.com`) | System architecture, FastAPI backend, SQLite schemas, YOLOv8/OpenCV pipeline, Evidence Fusion & Injury Intelligence engines, BLS/ALS/CCT ambulance & hospital matchers, Overpass/OSRM/Nominatim real-geography integration, Next.js 14 Command Centre UI, and automated test suite. |
-| `[Teammate Name — if applicable]` | `@github-handle` | `[Role / Modules Built]` |

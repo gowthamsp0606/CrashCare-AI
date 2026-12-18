@@ -214,6 +214,9 @@ Honest operational boundaries documented for evaluators:
 
 ## 8. Team
 
-| Member | GitHub / Contact | Contributions |
+| Member | Role | Project Contributions |
 |---|---|---|
-| **Gowtham SP** | [@gowthamsp0606](https://github.com/gowthamsp0606) (`gowtham06062007@gmail.com`) | System architecture, FastAPI backend, SQLite schemas, YOLOv8/OpenCV pipeline, Evidence Fusion & Injury Intelligence engines, BLS/ALS/CCT ambulance & hospital matchers, Overpass/OSRM/Nominatim real-geography integration, Next.js 14 Command Centre UI, and automated test suite. |
+| **Gowtham SP** | Lead Architect & Full-Stack Engineer ([@gowthamsp0606](https://github.com/gowthamsp0606)) | System architecture, FastAPI backend, SQLite/SQLAlchemy schemas, Evidence Fusion & Injury Intelligence integration, Next.js 14 Command Centre UI, and deployment configuration. |
+| **Samvreth G** | Computer Vision & AI Engineer | YOLOv8n/OpenCV detection & tracking pipeline (`ai/detection.py`, `ai/video_processor.py`), temporal accident-candidate analysis (`ai/accident_analysis.py`), and CCTV ingestion workflows. |
+| **Vishnu Varman V** | Geospatial & Coordination Engineer | OpenStreetMap Overpass facility discovery, OSRM road routing & Nominatim geocoding, capability-first BLS/ALS/CCT ambulance & hospital matching engines, and Salem real-geography coordination. |
+| **Alex Angelo** | Simulation, Safety & QA Engineer | Multi-scenario IoT telemetry simulator, witness reporting & privacy safeguards, MoRTH baseline analytics, handover verification, and automated `pytest` & E2E validation. |

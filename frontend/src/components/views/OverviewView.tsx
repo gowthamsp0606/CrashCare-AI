@@ -738,14 +738,22 @@ export function OverviewView() {
                 <p className="text-ops-muted font-semibold">Detected</p>
                 <p className="font-bold text-ops-text mt-0.5 truncate">
                   {activeIncEvents[0]
-                    ? formatUtcTimestamp(activeIncEvents[0].event_timestamp || activeIncEvents[0].received_timestamp).slice(11, 19)
+                    ? new Date(activeIncEvents[0].event_timestamp || activeIncEvents[0].received_timestamp).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })
                     : '—'}
                 </p>
               </div>
               <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">
                 <p className="text-ops-muted font-semibold">Fused</p>
                 <p className="font-bold text-ops-text mt-0.5 truncate">
-                  {formatUtcTimestamp(activeIncidentForStepper.created_at).slice(11, 19)}
+                  {new Date(activeIncidentForStepper.created_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
                 </p>
               </div>
               <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">

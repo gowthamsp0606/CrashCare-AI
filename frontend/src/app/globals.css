@@ -53,21 +53,33 @@ body {
 /* Dark Ops-Room surface harmonization across components */
 [data-theme='dark'] .bg-white,
 [data-theme='dark'] .bg-white\/95,
+[data-theme='dark'] .bg-white\/90,
 [data-theme='dark'] .bg-\[\#FAFDFE\],
 [data-theme='dark'] .bg-\[\#F8FBFD\],
 [data-theme='dark'] .bg-\[\#F9FCFE\],
 [data-theme='dark'] .bg-\[\#F6F9FB\],
 [data-theme='dark'] .bg-\[\#F4F9FC\],
-[data-theme='dark'] .bg-\[\#F1F7FA\] {
+[data-theme='dark'] .bg-\[\#F1F7FA\],
+[data-theme='dark'] .bg-\[\#EEF6FA\] {
   background-color: var(--ops-surface) !important;
 }
 
 [data-theme='dark'] .bg-\[\#EDF5FA\],
 [data-theme='dark'] .bg-\[\#F5FAFD\],
 [data-theme='dark'] .bg-light-powder,
-[data-theme='dark'] .bg-light-powder\/45,
-[data-theme='dark'] .bg-\[\#E6F3F8\]\/60,
-[data-theme='dark'] .bg-\[\#E6F3F8\] {
+[data-theme='dark'] [class*='bg-light-powder'],
+[data-theme='dark'] [class*='bg-\[\#E6F3F8\]'] {
+  background-color: var(--ops-elevated) !important;
+}
+
+[data-theme='dark'] .hover\:bg-\[\#EDF5FA\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#F1F7FA\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#F6F9FB\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#F8FBFD\]:hover,
+[data-theme='dark'] .hover\:bg-\[\#FAFDFE\]:hover,
+[data-theme='dark'] .hover\:bg-light-powder:hover,
+[data-theme='dark'] [class*='hover:bg-light-powder']:hover,
+[data-theme='dark'] .hover\:bg-white:hover {
   background-color: var(--ops-elevated) !important;
 }
 
@@ -106,14 +118,8 @@ body {
   color: #5eead4 !important;
 }
 
-[data-theme='dark'] .bg-ops-teal-soft,
-[data-theme='dark'] .bg-ops-teal-soft\/50,
-[data-theme='dark'] .bg-teal-50 {
-  background-color: rgba(20, 184, 166, 0.14) !important;
-}
-
 [data-theme='dark'] .bg-red-50,
-[data-theme='dark'] .bg-red-50\/70 {
+[data-theme='dark'] [class*='bg-red-50'] {
   background-color: rgba(239, 68, 68, 0.14) !important;
 }
 [data-theme='dark'] .text-red-900,
@@ -124,13 +130,19 @@ body {
 }
 
 [data-theme='dark'] .bg-amber-50,
-[data-theme='dark'] .bg-amber-50\/70 {
+[data-theme='dark'] [class*='bg-amber-50'] {
   background-color: rgba(245, 158, 11, 0.14) !important;
 }
 [data-theme='dark'] .text-amber-900,
 [data-theme='dark'] .text-amber-800,
 [data-theme='dark'] .text-amber-700 {
   color: #fcd34d !important;
+}
+
+[data-theme='dark'] .bg-ops-teal-soft,
+[data-theme='dark'] [class*='bg-ops-teal-soft'],
+[data-theme='dark'] .bg-teal-50 {
+  background-color: rgba(20, 184, 166, 0.14) !important;
 }
 
 [data-theme='dark'] .bg-sky-50 {

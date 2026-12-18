@@ -826,7 +826,7 @@ export function HospitalMatchingView() {
                   return (
                     <StatusBadge
                       key={key}
-                      label={`${key.replace(/_/g, ' ')}: ${statusStr.replace('VERIFIED_', '')}`}
+                      label={`${key.replace(/_/g, ' ').toUpperCase()}: ${statusStr.replace('VERIFIED_', '')}`}
                       tone={tone}
                     />
                   );

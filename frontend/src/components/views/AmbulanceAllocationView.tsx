@@ -491,7 +491,7 @@ export function AmbulanceAllocationView() {
                     <p className="text-xs text-ops-text leading-relaxed">
                       Unit <strong>{closerExcluded.vehicle_registration}</strong> ({closerExcluded.category},{' '}
                       {closerExcluded.route_distance_km?.toFixed(2)} km) is closer or equal in proximity,{' '}
-                      but was excluded: {closerExcluded.exclusion_reasons[0] || 'Lacks mandatory equipment/crew'}.
+                      but was excluded: {(closerExcluded.exclusion_reasons[0] || 'Lacks mandatory equipment/crew').replace(/\.+$/, '')}.
                     </p>
                   ) : (
                     <p className="text-xs text-ops-muted leading-relaxed">

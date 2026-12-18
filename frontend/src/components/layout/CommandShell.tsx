@@ -169,8 +169,8 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           nested && !isCollapsed ? 'pl-8 pr-3' : 'px-3'
         } ${
           active
-            ? 'bg-light-powder text-deep-navy shadow-soft'
-            : 'text-charcoal/80 hover:bg-[#F1F7FA] hover:text-deep-navy'
+            ? 'bg-ops-elevated text-deep-navy shadow-soft border border-[#168C83]/35'
+            : 'text-charcoal/80 hover:bg-ops-elevated hover:text-deep-navy'
         } ${isCollapsed ? 'justify-center px-2' : ''}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#168C83]' : 'text-charcoal/60'}`} />
@@ -368,7 +368,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Global Incident Search */}
-          <div className="relative hidden md:block w-56 lg:w-64 xl:w-72">
+          <div className="relative hidden xl:block w-64 xl:w-72 shrink">
             <Search
               aria-hidden="true"
               className="h-4 w-4 text-charcoal/50 absolute left-3 top-2.5 pointer-events-none"

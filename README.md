@@ -1,46 +1,46 @@
 # CrashCare AI — Injury-Aware Emergency Response & Trauma Coordination
 
-> **Proof of Concept (PoC)**: Multi-source road-accident evidence fusion, non-diagnostic injury intelligence, capability-first ambulance & hospital matching, and real-geography OSRM routing with human-in-the-loop auditability.
+> **One-Line Pitch**: CrashCare AI fuses CCTV AI, IoT crash sensors, and witness accounts into a clinician-safe triage summary, matching **capability-verified ambulances and hospitals over real road networks** — never sending an under-equipped unit just because it is closest.
 
-[![Backend Tests](https://img.shields.io/badge/pytest-77%20passed-168C83)](#6-results)
+[![Backend Tests](https://img.shields.io/badge/pytest-82%20passed-168C83)](#6-results)
 [![Frontend Build](https://img.shields.io/badge/Next.js%2014-typecheck%20%26%20build%20passing-1B3A52)](#6-results)
-[![License & Stack](https://img.shields.io/badge/PoC%20Cost-%240%20Open--Source%20Stack-0D9488)](#5-data-or-components)
+[![PoC Infrastructure](https://img.shields.io/badge/PoC%20Cost-%240%20Open--Source%20Stack-0D9488)](#5-data-or-components)
 
 ---
 
 ## 1. Theme and Problem
 
-**Theme**: Smart Mobility, Emergency Healthcare Logistics & AI-Assisted Post-Crash Trauma Coordination (Zero-Cost Public Safety PoC).
+**Theme**: Smart Mobility, Post-Crash Emergency Healthcare Logistics & Human-Centered Safety AI.
 
-**Problem Definition**:
-Every minute of delay or clinical mismatch after a road collision sharply increases preventable trauma fatalities. Current post-crash response suffers from three critical operational gaps:
+**Verified Problem Context (MoRTH 2022 Official Baseline)**:
+According to the Ministry of Road Transport & Highways (**MoRTH Transport Research Wing — Road Accidents in India 2022**, included verbatim in [`data/morth_road_accidents_india.csv`](data/morth_road_accidents_india.csv)):
+- **461,312 road accidents** and **168,491 fatalities** occurred across India in **2022** (national severity index: **36.5 fatalities per 100 crashes**).
+- **Tamil Nadu** recorded **64,105 crashes** and **17,884 fatalities** in 2022 across National/State corridors.
+*(Note: Displayed inside the platform strictly as `Historical statistics — MoRTH 2022`, never as live crash alerts.)*
 
-1. **Fragmented, Uncorrelated Signals**: Traffic CCTV alerts, vehicle/roadside IoT crash sensors, and bystander phone calls arrive in separate silos with missing GPS, clock drift, duplicates, or conflicting witness claims.
-2. **Proximity-Only ("Nearest-First") Dispatch**: Dispatching the nearest Basic Life Support (BLS) ambulance or nearest general clinic—without checking airway equipment, paramedic credentials, CT scanners, neurosurgery, or ICU readiness—forces secondary transfers during the golden hour.
-3. **Unsafe Black-Box AI Claims**: Naïve CV detectors classify vehicle bounding-box overlap as a confirmed crash or hallucinate medical diagnoses from video frames or G-force peaks without clinical review.
+**Why Current Response Fails During the Golden Hour**:
+1. **Fragmented Multi-Source Signals**: CCTV alerts, vehicle IoT accelerometers, and bystander calls arrive separately with missing GPS, clock drift, duplicates, or conflicting observations.
+2. **Dangerous "Nearest-First" Dispatch**: Routing the closest Basic Life Support (BLS) ambulance or nearest general clinic without verifying airway gear, paramedic credentials, CT imaging, or ICU readiness forces secondary transfers.
+3. **Black-Box AI Overreach**: Conventional detectors treat two nearby vehicles as a confirmed crash or hallucinate clinical diagnoses without responder measurements.
 
 ---
 
 ## 2. Solution Overview
 
-**CrashCare AI** is a coordinated **Emergency Response Intelligence Platform** that connects multi-source crash detection to clinical capability matching and hospital pre-alerts under strict human oversight.
-
-### What It Does
-- **Multi-Source Evidence Ingestion & Fusion**: Collects **CCTV** candidate detections (YOLOv8 + ByteTrack), **IoT telemetry** (accelerometer/gyroscope/impact/emergency button), and **human witness reports** (with optional photos & contact privacy), deduplicating and scoring temporal/spatial compatibility into explainable correlation proposals.
-- **Clinically Responsible Injury Intelligence**: Surfaces *possible injury concerns* (e.g., `POSSIBLE_HEAD_INJURY`, `POSSIBLE_MULTIPLE_TRAUMA`) backed strictly by cited cues, separates **Direct/Confirmed Observations** from **AI-Inferred Signals**, highlights missing vitals (`SpO2`, breathing, consciousness), and **never claims medical diagnoses**.
-- **Capability-First Resource Coordination**:
-  - Evaluates **BLS / ALS / CCT ambulances** on mandatory equipment & crew certification *before* distance.
-  - Combines **OpenStreetMap Overpass facility discovery** with explicit **clinical verification registries** (`VERIFIED_AVAILABLE`, `VERIFIED_UNAVAILABLE`, `UNKNOWN`, `STALE_INFORMATION`)—never inferring trauma/ICU capabilities from hospital names.
-  - Computes real road distance & travel time geometry via **OSRM** (`router.project-osrm.org`).
-- **Human-in-the-Loop Governance & Handover**: Gates fusion merges, dispatch approval, hospital destination selection, and pre-alert transmission behind authorized reviewer confirmation (`X-Admin-Token`) with an immutable `AuditLog` and structured emergency handover packet export.
+### What CrashCare AI Does
+- **Epistemic Source Separation**: Every view preserves explicit distinctions between **Confirmed**, **Witness-Reported**, **Sensor-Reported**, **AI-Inferred**, and **Conflicting** data — never hiding disagreement.
+- **Canonical Multi-Source Evidence Fusion**: Normalizes UTC timestamps and GPS accuracy, deduplicates mirrored pairs canonically (`min_id < max_id`), and scores cross-source matches with human-readable factor breakdowns.
+- **Non-Diagnostic Injury Intelligence**: Maps crash physics and scene descriptions into preliminary risk flags (*Possible Head Injury*) while surfacing missing fields (`SpO2`, consciousness, breathing) strictly as **`UNKNOWN`**.
+- **Capability-First Fleet & Verified Hospital Coordination**: Evaluates mandatory equipment and crew credentials before travel distance; combines **OpenStreetMap Overpass** discovery with a **1800s (30 min)** verified readiness TTL (and explicit `NO_SUITABLE_AMBULANCE` / `NO_SUITABLE_HOSPITAL` safe-failure escalation).
+- **Real-Geography OSRM Routing & SBAR Handover**: Draws OSRM road geometries over live OpenStreetMap tiles (Dark Ops-Room & Light Clinical themes) and outputs a **1-page print-ready SBAR handover packet** with immutable audit logging.
 
 ### Who Uses It
-| Role | Primary Workflow in CrashCare AI |
+| Operator Role | Workflow Supported in CrashCare AI |
 |---|---|
-| **Emergency Command Dispatcher** | Monitors the **Command Centre**, inspects multi-source correlations in **Evidence Intelligence**, approves ambulance dispatch & hospital pre-alerts. |
-| **Pre-Hospital Responder / Paramedic** | Logs bedside observations (`Injury Intelligence`), tracks ambulance mission state (`RESERVED` -> `EN_ROUTE` -> `COMPLETED`), exports clinical handover. |
-| **Receiving Hospital Coordinator** | Reviews incoming pre-alerts (`PENDING`, `ACCEPTED`, `CONDITIONALLY_ACCEPTED`, `REJECTED`), maintains verified ICU/specialist readiness. |
-| **Evaluator / Judge / Auditor** | Runs deterministic scenarios in **Simulation Lab**, inspects **Presentation Mode**, and audits every decision in **Audit & History**. |
+| **Emergency Command Dispatcher** | Monitors the OSM Command Centre, reviews canonical fusion proposals, approves ALS/CCT dispatch overrides & pre-alerts, or triggers safe-failure escalation. |
+| **Pre-Hospital Responder / Paramedic** | Records verified scene vitals (`Injury Intelligence`), tracks dispatch lifecycle (`RESERVED` → `COMPLETED`), prints/exports 1-page SBAR packet. |
+| **Receiving Hospital Coordinator** | Maintains explicit specialty/CT/ICU readiness verification within the 30-min freshness window and responds to incoming pre-alerts (`ACCEPTED` / `REJECTED`). |
+| **Hackathon Evaluator / Judge** | Uses 1-click **Reset Hero Demo** / **Safe-Failure Escalation**, keyboard **Story Mode** (`←` `→` / `1–5`), and inspects **Responsible AI** & **Audit Export**. |
 
 ---
 
@@ -50,165 +50,109 @@ Every minute of delay or clinical mismatch after a road collision sharply increa
 
 ```mermaid
 flowchart LR
-    CCTV["CCTV Video Stream\n(YOLOv8n + ByteTrack)"] --> EV["Unified Evidence Store\n(UTC + Raw Payload Preserved)"]
-    IOT["IoT Crash Telemetry\n(7 Simulation Scenarios)"] --> EV
-    WIT["Witness Reports & Photos\n(Privacy Protected)"] --> EV
+    CCTV["CCTV Surveillance\n(YOLOv8n + ByteTrack)"] --> EV["Unified Evidence Store\n(UTC + Raw Payload + PII Mask)"]
+    IOT["IoT Telemetry Simulator\n(7 Seeded Scenarios)"] --> EV
+    WIT["Witness Reports & Photos\n(Private Contact Redacted)"] --> EV
 
-    EV --> FUS["EvidenceFusionEngine\n(Geo 30% + Time 25% + Cat 20% + Qual 15% + Corrob 10%)"]
-    FUS -->|"Human Approval Gate"| INC["Incident Intelligence\n(InjuryIntelligenceEngine)"]
+    EV --> FUS["Canonical EvidenceFusionEngine\n(Geo 30% + Time 25% + Cat 20% + Qual 15% + Corrob 10%)"]
+    FUS -->|"X-Admin-Token Approval Gate"| INC["Incident & Injury Intelligence\n(Known / Inferred / UNKNOWN Triad)"]
 
-    INC --> AMB["AmbulanceMatchingEngine\n(Capability-First: BLS / ALS / CCT)"]
-    INC --> HOSP["HospitalMatchingEngine\n(2-Stage Eligibility + Freshness Filter)"]
+    INC --> AMB["AmbulanceMatchingEngine\n(BLS/ALS/CCT Capability-First Gate)"]
+    INC --> HOSP["HospitalMatchingEngine\n(Verified CT/ICU + 1800s Freshness TTL)"]
 
-    GEO["External Open Data\n(Overpass OSM, OSRM Routes, Nominatim, MoRTH CSV)"] --> AMB
+    GEO["Public Open Geography\n(Overpass OSM + OSRM Routes + Nominatim + MoRTH 2022)"] --> AMB
     GEO --> HOSP
 
-    AMB --> DISP["Dispatcher Approval\n& Pre-Alert Handover"]
-    HOSP --> DISP
-    DISP --> UI["Next.js 14 Command Centre\n(Workspace A-H + Presentation Mode)"]
+    AMB --> SBAR["1-Page Print SBAR Handover\n& Immutable AuditLog Ledger"]
+    HOSP --> SBAR
+    SBAR --> UI["Next.js 14 Ops Command Centre\n(Dark/Light Theme · Real OSM Tiles · Story Mode)"]
 ```
 
-### Core Components & Repository Layout
+### Core Repository Modules
 
-| Layer | Directory / Key Files | Responsibility |
+| Layer | Key Files | Purpose |
 |---|---|---|
-| **Computer Vision & AI** | [`ai/detection.py`](ai/detection.py), [`ai/video_processor.py`](ai/video_processor.py), [`ai/accident_analysis.py`](ai/accident_analysis.py) | Pretrained YOLOv8 object detection (`yolov8n.pt` on CPU), OpenCV frame sampling & annotation, experimental motion/proximity candidate analysis. |
-| **Fusion & Injury AI** | [`ai/fusion_engine.py`](ai/fusion_engine.py), [`ai/injury_intelligence.py`](ai/injury_intelligence.py), [`ai/emergency_recommendation.py`](ai/emergency_recommendation.py) | Epistemic state tracking, multi-source correlation scoring with conflict preservation, non-diagnostic trauma concern flagging. |
-| **Matching Engines** | [`ai/capability_registry.py`](ai/capability_registry.py), [`ai/ambulance_matching.py`](ai/ambulance_matching.py), [`ai/hospital_requirement.py`](ai/hospital_requirement.py), [`ai/hospital_matching.py`](ai/hospital_matching.py) | Hard capability/freshness eligibility filters and configurable weighted ranking for fleets and hospitals. |
-| **FastAPI Backend** | [`backend/app/main.py`](backend/app/main.py), [`backend/app/models/`](backend/app/models), [`backend/app/routes/`](backend/app/routes), [`backend/app/services/`](backend/app/services) | REST API (`/api/v1/*`), SQLite/SQLAlchemy ORM schema, OSRM/Overpass/Nominatim integration, token-gated reviewer actions, audit ledger. |
-| **Command Centre UI** | [`frontend/src/`](frontend/src) (`OverviewView`, `LiveIncidentsView`, `EvidenceIntelligenceView`, `InjuryIntelligenceView`, `AmbulanceAllocationView`, `HospitalMatchingView`, `EmergencyHandoverView`, `SimulationCentreView`, `AnalyticsView`, `AuditTrailView`, `SettingsView`, `PresentationWorkspace`) | Accessible light-navy/powder-blue Next.js 14 command UI with clustered coordinate mapping, OSRM polylines, Unified Incident Workspace (`A–H` tabs), and Presentation Mode. |
-| **Simulators & Demos** | [`simulation/`](simulation), [`demo/`](demo) | Reproducible IoT, ambulance, hospital, Salem real-geography, and CCTV demo pipelines. |
-| **Automated Tests** | [`tests/`](tests) | 8 pytest modules (77 test cases) verifying ingestion, CV, fusion, clinical safety boundaries, ambulance/hospital matching, parity, and offline fallbacks. |
+| **Computer Vision** | [`ai/detection.py`](ai/detection.py), [`ai/video_processor.py`](ai/video_processor.py), [`ai/accident_analysis.py`](ai/accident_analysis.py) | Pretrained CPU YOLOv8 detection, OpenCV frame sampling & annotation, experimental trajectory/stop heuristics. |
+| **Intelligence & Matchers** | [`ai/fusion_engine.py`](ai/fusion_engine.py), [`ai/injury_intelligence.py`](ai/injury_intelligence.py), [`ai/ambulance_matching.py`](ai/ambulance_matching.py), [`ai/hospital_matching.py`](ai/hospital_matching.py) | Canonical correlation scoring, non-diagnostic injury engine, capability-first fleet & verified-readiness hospital engines. |
+| **FastAPI Backend** | [`backend/app/main.py`](backend/app/main.py), [`backend/app/routes/simulation.py`](backend/app/routes/simulation.py), [`backend/app/services/demo_service.py`](backend/app/services/demo_service.py) | `/api/v1/*` API, SQLite ORM, `/health` & `/health/details`, repeatable Hero Reset, Safe-Failure scenario, Readiness Re-verify. |
+| **Next.js 14 Command UI** | [`frontend/src/components/views/`](frontend/src/components/views) (`OverviewView`, `LiveIncidentsView`, `EvidenceIntelligenceView`, `InjuryIntelligenceView`, `AmbulanceAllocationView`, `HospitalMatchingView`, `EmergencyHandoverView`, `SimulationCentreView`, `AnalyticsView`, `AuditTrailView`, `ResponsibleAIView`, `SettingsView`, `PresentationWorkspace`) | Dark/Light theme system, real OSM slippy-tile map (`TacticalCoordinateMap.tsx`), Unified Workspace, SBAR Print Handover, Keyboard Story Mode. |
+| **Automated Tests** | [`tests/`](tests) (9 modules, 82 tests) | Covers foundation, CCTV, IoT/witness, canonical fusion, clinical safety, dispatch, hospital readiness TTL, external APIs, Hero reset & safe-failure. |
 
-### UI Screenshots (Verified Desktop E2E Captures)
+### UI Screenshots (Live Salem Command Centre Captures)
 
-| Command Centre | Hospital Coordination (Clustered Map & Parity) |
+| Command Centre (Dark Ops + OSM Tiles) | Hospital Coordination & Readiness Freshness |
 |---|---|
 | ![CrashCare AI Command Centre](docs/screenshots/01-command-centre.png) | ![Hospital Coordination](docs/screenshots/02-hospital-coordination.png) |
 
-| Ambulance Coordination & Exclusions | Presentation Mode (OSRM Route + Stepper) |
+| Ambulance Score Breakdown & Exclusions | 1-Page SBAR Handover / Story Mode |
 |---|---|
-| ![Ambulance Exclusions](docs/screenshots/03-ambulance-coordination.png) | ![Presentation Mode](docs/screenshots/04-presentation-mode.png) |
+| ![Ambulance Coordination](docs/screenshots/03-ambulance-coordination.png) | ![Presentation Mode](docs/screenshots/04-presentation-mode.png) |
 
 ---
 
-## 4. Setup and Run
+## 4. Setup and Run (< 5 Commands)
 
 ### Prerequisites
-- **Python**: `3.11+` (verified on Python `3.14.7`)
-- **Node.js**: `18+` (verified on Node `20+` / Next.js `14.2.15`)
+- **Python 3.11+** (verified on Python `3.14.7`) & **Node.js 18+**
 
 ### Quick Start (Windows PowerShell)
 
-#### 1. Backend Setup & Startup
 ```powershell
-# From repository root
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r backend\requirements.txt
-copy .env.example .env
+# 1. Backend environment & dependencies
+python -m venv .venv ; .\.venv\Scripts\activate ; pip install -r backend\requirements.txt ; copy .env.example .env
 
-# Set reviewer token for human approval endpoints and start FastAPI on port 8009
-$env:ADMIN_ACCESS_TOKEN = "crashcare-demo-token"
-python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8009
-```
-*(Linux/macOS equivalent: `source .venv/bin/activate`, `cp .env.example .env`, `export ADMIN_ACCESS_TOKEN=crashcare-demo-token`)*
+# 2. Start FastAPI backend with reviewer token (port 8009)
+$env:ADMIN_ACCESS_TOKEN = "crashcare-demo-token" ; python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8009
 
-#### 2. Frontend Setup & Startup
-```powershell
-cd frontend
-copy .env.local.example .env.local
-npm install
-npm run dev -- -p 3000
+# 3. Start Next.js Command Centre (in a second terminal, port 3000)
+cd frontend ; copy .env.local.example .env.local ; npm install ; npm run dev -- -p 3000
 ```
-- **Web App**: `http://127.0.0.1:3000`
+
+- **Command Centre Web App**: `http://127.0.0.1:3000`
 - **Swagger / OpenAPI Docs**: `http://127.0.0.1:8009/docs`
-- **Health Check**: `http://127.0.0.1:8009/health`
-- **Demo Reviewer Token**: Enter `crashcare-demo-token` under **Settings → Reviewer Access Session** in the UI to perform approvals, clinical assessments, dispatches, and pre-alerts.
+- **Health & Dependency Status**: `http://127.0.0.1:8009/health` & `http://127.0.0.1:8009/health/details`
+- **Reviewer Token (UI)**: Enter `crashcare-demo-token` once under **Settings → Reviewer Access Session**.
 
-#### 3. Seed & Run Reproducible End-to-End Demo (Optional)
-```powershell
-.venv\Scripts\activate
-# Full Salem, Tamil Nadu real-geography demo (OSM Overpass + OSRM + Simulation fleet)
-python demo\run_salem_real_geography_demo.py --base-url http://127.0.0.1:8009 --admin-token crashcare-demo-token
-
-# Sample CCTV analysis on included test clip (downloads yolov8n.pt ~6.5MB on first run if absent)
-python demo\run_cctv_demo.py --video demo\sample_head_injury_cctv.mp4
-```
-
-### Free Cloud Deployment Configuration (GitHub Pages + Hugging Face Spaces)
-- **GitHub Pages (Frontend Static Export)**: Workflow at [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) builds `frontend/` cleanly when `GITHUB_PAGES=true`. Enable under **Repository Settings → Pages → Source: GitHub Actions** and optionally set repository variable `NEXT_PUBLIC_API_BASE_URL` (or pass `?api=https://<your-backend-url>` in the browser URL).
-- **Hugging Face Spaces / Docker (16 GB RAM Free Backend)**: Root [`Dockerfile`](Dockerfile) builds CPU PyTorch + FastAPI on port `7860` with `AUTO_SEED_DEMO=true` so empty containers auto-populate baseline scenarios for evaluators.
+### 3-Minute Timed Judge Demo Path
+1. **`0:00 – 0:30` Command Centre & One-Click Hero Reset**: Click **Reset Hero Demo** in the Command Centre header (calls `POST /api/v1/simulation/hero/reset`). Observe Salem NH-44 incident on live OpenStreetMap tiles with OSRM routes, consistent pending review queue KPI, and horizontal 6-stage stepper in green.
+2. **`0:30 – 1:15` Evidence Trust & Canonical Fusion**: Open **Evidence Intelligence** to inspect `Sensor-Reported`, `Witness-Reported`, `AI-Inferred`, and `Conflicting` separation, collapsed similar proposals, side-by-side comparison, and bulk review controls.
+3. **`1:15 – 2:00` Injury Triad & Capability-First Ambulance Override**: Open **Injury Intelligence** (view Known/Inferred/UNKNOWN triad + SVG concern zones) → **Ambulances** (see why closer `TN-30-SIM-BLS` was excluded while `TN-30-SIM-ALS` won on airway/monitor capability).
+4. **`2:00 – 2:35` Verified Hospital Readiness + Freshness TTL**: Open **Hospitals** (see `Salem Verified Neuro Trauma Centre` freshness badge valid for 30 min, OSRM ETA, and OSM attribution without name inference).
+5. **`2:35 – 3:00` Safe-Failure Escalation & 1-Page SBAR Handover**: Trigger **Safe-Failure Escalation** in **Simulation Lab** to see honest refusal (`NO_SUITABLE_AMBULANCE` + `NO_SUITABLE_HOSPITAL`), click **Re-verify Readiness** to recover, and print/export the **1-Page SBAR Handover** or launch **Story Mode** (`←` `→`).
 
 ---
 
-## 5. Data or Components
+## 5. Data & Components (`$0` Open Stack)
 
-Because CrashCare AI is a pure software + open-data platform, total PoC infrastructure and software licensing cost is **$0**.
-
-### Datasets, Pretrained Models & Sample Artifacts Included
-| Asset | Location / Source | Role & Notes |
-|---|---|---|
-| **MoRTH Historical Accident Dataset** | [`data/morth_road_accidents_india.csv`](data/morth_road_accidents_india.csv) | Official Indian Ministry of Road Transport & Highways (2022) state-level accident & severity benchmark (`Historical Baseline`, clearly separated from live alerts). |
-| **Sample CCTV Test Video** | [`demo/sample_head_injury_cctv.mp4`](demo/sample_head_injury_cctv.mp4) | Included 113 KB road surveillance clip for deterministic YOLOv8 pipeline verification. |
-| **Pretrained YOLOv8n Weights** | Ultralytics COCO `yolov8n.pt` (CPU-ready) | Auto-fetched by [`ai/detection.py`](ai/detection.py) (~6.5 MB, kept out of Git via `*.pt` in `.gitignore`) for vehicle & pedestrian bounding-box tracking. |
-| **Synthetic & Seed Generators** | [`simulation/iot_simulator.py`](simulation/iot_simulator.py), [`simulation/seed_data.py`](simulation/seed_data.py), [`simulation/ambulance_scenarios.py`](simulation/ambulance_scenarios.py), [`simulation/hospital_scenarios.py`](simulation/hospital_scenarios.py) | Deterministic seeded scenarios (`NORMAL_MOVEMENT`, `POSSIBLE_COLLISION`, `EMERGENCY_BUTTON`, `WEAK_GPS_SIGNAL`, `SENSOR_MALFUNCTION`, BLS/ALS/CCT capability profiles, ICU staleness cases). |
-
-### Software Stack & External APIs (Cost Breakdown)
-| Component | Technology / Provider | Cost |
-|---|---|---|
-| **Backend & ORM** | Python 3.11+, FastAPI, Uvicorn, SQLAlchemy 2.0, Pydantic v2, SQLite | $0 (Open Source) |
-| **Computer Vision** | Ultralytics YOLOv8n, OpenCV (`opencv-python`), NumPy, `lap` | $0 (Open Source) |
-| **Frontend Command UI** | Next.js 14, React 18, TypeScript, Tailwind CSS, Framer Motion, Recharts, Lucide | $0 (Open Source) |
-| **Geospatial & Routing** | OpenStreetMap Overpass API, OSRM (`router.project-osrm.org`), Nominatim | $0 (Public Open Data APIs) |
-| **Free Hosting Targets** | GitHub Pages (Static Frontend) + Hugging Face Spaces Docker (16 GB RAM Free Backend) | $0 (Free Public Tiers) |
+| Asset / Provider | File / Endpoint | Role & Attribution | Cost |
+|---|---|---|---|
+| **MoRTH 2022 CSV** | [`data/morth_road_accidents_india.csv`](data/morth_road_accidents_india.csv) | Official Transport Research Wing annual state crash benchmark | $0 |
+| **Sample Road Clip** | [`demo/sample_head_injury_cctv.mp4`](demo/sample_head_injury_cctv.mp4) | Included 113 KB road clip for CPU YOLOv8 verification | $0 |
+| **YOLOv8n Weights** | `yolov8n.pt` (auto-cached locally, gitignored) | CPU object detection & tracking via `ai/detection.py` | $0 |
+| **OSM / OSRM / Nominatim** | `overpass-api.de`, `router.project-osrm.org`, `nominatim.openstreetmap.org` | Mapped facility coordinates, road geometry/ETA, reverse geocode | $0 |
 
 ---
 
-## 6. Results
+## 6. Results & Honest Limitations
 
-### Verified Automated Test Suite (`pytest`)
-Command executed after the final backend & configuration updates:
-```powershell
-.\.venv\Scripts\python.exe -m pytest -v
-```
-- **Total**: **77 passed in 56.16s** (`0` failed, `0` skipped) on Windows 11 / Python 3.14.7 with isolated SQLite databases and deterministic mocked external providers in CI tests:
-  - [`tests/test_foundation.py`](tests/test_foundation.py): Health/DB probe, idempotent init, CORS, Swagger/OpenAPI, centralized error handling (10 cases).
-  - [`tests/test_cctv.py`](tests/test_cctv.py): Metadata extraction, invalid uploads, YOLOv8 structure, motion candidate logic, annotated video/JSON output (11 cases).
-  - [`tests/test_evidence_collection.py`](tests/test_evidence_collection.py): All 7 IoT scenarios, duplicate prevention, missing/invalid GPS, witness privacy masking, audit logs (20 cases).
-  - [`tests/test_intelligence.py`](tests/test_intelligence.py): Quality state normalization, 3-source correlation, negative keep-separate cases, injury non-diagnostic safety rules, handover/unmerge (7 cases).
-  - [`tests/test_dispatch.py`](tests/test_dispatch.py): Capability-first BLS vs ALS exclusion, stale GPS penalties, escalation, concurrency/cancellation (8 cases).
-  - [`tests/test_hospital_matching.py`](tests/test_hospital_matching.py): Requirement derivation, nearer general vs farther verified neuro trauma, unknown/stale ICU exclusion, pre-alert lifecycle (6 cases).
-  - [`tests/test_external_integration.py`](tests/test_external_integration.py) & [`tests/test_real_geography.py`](tests/test_real_geography.py): Overpass/OSRM/Nominatim parsing & outages, MoRTH baseline provenance, Salem & Coimbatore E2E scenarios, eligibility parity & `409` stale pre-alert block (9 cases).
+### Automated Verification
+- **Backend Test Suite**: `.\.venv\Scripts\python.exe -m pytest -q` → **82 passed, 0 failed, 0 skipped** across foundation, CV, IoT/witness, canonical fusion dedupe, clinical safety boundaries, dispatch, hospital readiness TTL, Salem/Coimbatore real-geography, Hero reset idempotency, and safe-failure escalation.
+- **Frontend Build**: `npm run typecheck` (`tsc --noEmit`) & `npm run build` (`Next.js 14.2.15`) → **Exit 0**, zero TypeScript or bundler errors.
 
-### Verified Frontend Build & Browser Checks
-- **TypeScript & Next.js Production Build**:
-  - `npm run typecheck` (`tsc --noEmit`) & `npm run build`: **Exited 0** (`0` TypeScript or ESLint errors).
-  - `GITHUB_PAGES=true npm run build`: **Exited 0** (generated static export `frontend/out/index.html`).
-- **Live Browser E2E Verification (`http://127.0.0.1:3000` <-> `http://127.0.0.1:8009`)**:
-  - Tested across `1440x900`, `1280x800`, and `390x844` mobile viewports across all 11 views, Unified Incident Workspace (`A–H` tabs), and **Presentation Mode**.
-  - Observed **`0` console errors** and **`0` failed HTTP requests (4xx/5xx)**.
-  - Verified live Salem hospital discovery (`25` OSM mapped facilities, `4` verified simulation registry hospitals) and OSRM route geometry (`0.64 km / 0.7 min` on Incident `#3` to Salem Verified Neuro Trauma Centre).
-
-### Where It Fails / Known Limitations
-Honest operational boundaries documented for evaluators:
-1. **No Live EMS CAD or Hospital EMR Feed**: Fleet GPS telemetry, equipment certifications, and ICU bed readiness rely on explicitly labeled `SIMULATION` records or cached OpenStreetMap data. When a hospital's simulated readiness exceeds its 900s freshness window (`STALE_INFORMATION`), the engine drops eligible matches to `0` (`NO_SUITABLE_HOSPITAL`) instead of guessing availability.
-2. **Experimental CCTV Collision Heuristics**: `ai/accident_analysis.py` evaluates multi-frame trajectory convergence and abrupt stops on clear daytime road clips, but accuracy degrades under severe camera shake, heavy rain/nighttime glare, or heavy visual occlusion—hence CCTV candidates stay `UNVERIFIED` until human or IoT/witness corroboration.
-3. **Public OSM / OSRM / Nominatim Quotas & Offline Maps**: Public Overpass and Nominatim enforce strict rate limits (1 req/sec on Nominatim) and occasional timeouts; failures fall back safely to cached records (`osm_is_stale=true`), while OSRM estimates exclude real-time traffic congestion. Map visualization uses a self-contained SVG coordinate canvas (clustering + OSRM polylines) rather than third-party raster street tiles.
-4. **Ephemeral Storage on Free Containers**: Deploying to stateless free-tier Docker hosts resets SQLite `crashcare.db` on container restart unless mounted to persistent storage (`AUTO_SEED_DEMO=true` repopulates baseline demo records cleanly on startup).
+### Honest Limitations ("Where It Fails")
+1. **No Live Municipal CAD / Hospital EMR Feed**: Fleet locations, equipment lists, and ICU availability use explicitly tagged `SIMULATION` data or cached OpenStreetMap tags. If verification exceeds the **1800s (30 min)** TTL (`STALE_INFORMATION`), the engine returns `NO_SUITABLE_HOSPITAL` cleanly instead of guessing.
+2. **OSRM Estimates Exclude Live Traffic**: Road distances & durations are computed over real OpenStreetMap road networks via OSRM, explicitly labeled `no live traffic`.
+3. **Experimental CCTV Heuristics**: `ai/accident_analysis.py` trajectory-change cues degrade under severe rain, camera shake, or night glare, so CCTV detections stay `UNVERIFIED` until human or multi-source corroboration.
+4. **Public Overpass / Nominatim Quotas**: Public OpenStreetMap services enforce strict rate limits (1 req/sec on Nominatim); transient network errors safely fall back to cached SQLite rows.
 
 ---
 
 ## 7. Demo and Pitch Links
 
 - **GitHub Repository**: https://github.com/gowthamsp0606/CrashCare-AI
-- **Hosted Frontend Workflow (GitHub Pages)**: `https://gowthamsp0606.github.io/CrashCare-AI/` *(requires enabling GitHub Pages Source = GitHub Actions in repository settings + connecting backend URL)*
-- **Demo Video**: `[Add unlisted YouTube / Loom walkthrough URL here before submission]`
-- **Pitch Deck**: `[Add Google Slides / Canva / PDF deck link here before submission]`
-- **Included Executable Demo Scripts**:
-  - Real-geography Salem E2E demo: [`demo/run_salem_real_geography_demo.py`](demo/run_salem_real_geography_demo.py)
-  - Full hackathon multi-scenario script: [`demo/run_hackathon_e2e_demo.py`](demo/run_hackathon_e2e_demo.py)
-  - CCTV object-tracking & annotation demo: [`demo/run_cctv_demo.py`](demo/run_cctv_demo.py) + [`demo/sample_head_injury_cctv.mp4`](demo/sample_head_injury_cctv.mp4)
+- **Pitch Deck Outline**: [`docs/PITCH_OUTLINE.md`](docs/PITCH_OUTLINE.md) (9 slides)
+- **Live Hosted Frontend Workflow (GitHub Pages)**: `.github/workflows/deploy-pages.yml` (`https://gowthamsp0606.github.io/CrashCare-AI/`)
+- **Demo Automation Scripts**: [`demo/run_salem_real_geography_demo.py`](demo/run_salem_real_geography_demo.py) · [`demo/run_hackathon_e2e_demo.py`](demo/run_hackathon_e2e_demo.py) · [`demo/run_cctv_demo.py`](demo/run_cctv_demo.py)
 
 ---
 
@@ -216,7 +160,7 @@ Honest operational boundaries documented for evaluators:
 
 | Member | Role | Project Contributions |
 |---|---|---|
-| **Gowtham SP** | Lead Architect & Full-Stack Engineer ([@gowthamsp0606](https://github.com/gowthamsp0606)) | System architecture, FastAPI backend, SQLite/SQLAlchemy schemas, Evidence Fusion & Injury Intelligence integration, Next.js 14 Command Centre UI, and deployment configuration. |
+| **Gowtham SP** | Lead Architect & Full-Stack Engineer ([@gowthamsp0606](https://github.com/gowthamsp0606)) | System architecture, FastAPI backend, SQLite/SQLAlchemy schemas, Canonical Evidence Fusion, Next.js 14 Dark/Light Ops Command Centre UI, and deployment configuration. |
 | **Samvreth G** | Computer Vision & AI Engineer | YOLOv8n/OpenCV detection & tracking pipeline (`ai/detection.py`, `ai/video_processor.py`), temporal accident-candidate analysis (`ai/accident_analysis.py`), and CCTV ingestion workflows. |
-| **Vishnu Varman V** | Geospatial & Coordination Engineer | OpenStreetMap Overpass facility discovery, OSRM road routing & Nominatim geocoding, capability-first BLS/ALS/CCT ambulance & hospital matching engines, and Salem real-geography coordination. |
-| **Alex Angelo** | Simulation, Safety & QA Engineer | Multi-scenario IoT telemetry simulator, witness reporting & privacy safeguards, MoRTH baseline analytics, handover verification, and automated `pytest` & E2E validation. |
+| **Vishnu Varman V** | Geospatial & Coordination Engineer | OpenStreetMap Slippy-Tile & Overpass facility discovery, OSRM road routing & Nominatim geocoding, capability-first BLS/ALS/CCT ambulance & hospital matching engines, and Salem real-geography coordination. |
+| **Alex Angelo** | Simulation, Safety & QA Engineer | Repeatable Hero Reset & Safe-Failure Escalation scenarios, MoRTH 2022 baseline analytics, SBAR handover & Responsible AI safeguards, and automated `pytest` (82 tests) + E2E QA validation. |

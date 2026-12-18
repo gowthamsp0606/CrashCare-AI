@@ -77,9 +77,9 @@ export function AnalyticsView() {
       else if (e.source_type === 'WITNESS') counts.WITNESS += 1;
     });
     return [
-      { name: 'CCTV', value: counts.CCTV, fill: '#1B3A52' },
-      { name: 'IoT Telemetry', value: counts.IOT, fill: '#0D9488' },
-      { name: 'Witness', value: counts.WITNESS, fill: '#5A9EC0' },
+      { name: 'CCTV', value: counts.CCTV, fill: '#38BDF8' },
+      { name: 'IoT Telemetry', value: counts.IOT, fill: '#14B8A6' },
+      { name: 'Witness', value: counts.WITNESS, fill: '#818CF8' },
     ];
   }, [events]);
 
@@ -215,7 +215,7 @@ export function AnalyticsView() {
                   ))}
                 </Pie>
                 <Legend verticalAlign="bottom" height={28} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -229,11 +229,11 @@ export function AnalyticsView() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={verificationOutcomeData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2EFF5" />
-                <XAxis dataKey="status" tick={{ fill: '#36454F', fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                <Bar dataKey="count" fill="#0D9488" radius={[6, 6, 0, 0]} name="Items" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#64748B" strokeOpacity={0.25} />
+                <XAxis dataKey="status" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
+                <Bar dataKey="count" fill="#14B8A6" radius={[6, 6, 0, 0]} name="Items" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -247,11 +247,11 @@ export function AnalyticsView() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={ambulanceData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2EFF5" />
-                <XAxis dataKey="category" tick={{ fill: '#36454F', fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                <Bar dataKey="Available" fill="#0D9488" radius={[5, 5, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#64748B" strokeOpacity={0.25} />
+                <XAxis dataKey="category" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
+                <Bar dataKey="Available" fill="#14B8A6" radius={[5, 5, 0, 0]} />
                 <Bar dataKey="ReservedOrOther" fill="#94A3B8" radius={[5, 5, 0, 0]} name="Reserved / Unavailable" />
               </BarChart>
             </ResponsiveContainer>
@@ -266,11 +266,11 @@ export function AnalyticsView() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={workflowData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2EFF5" />
-                <XAxis dataKey="stage" tick={{ fill: '#36454F', fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                <Bar dataKey="count" fill="#1B3A52" radius={[6, 6, 0, 0]} name="Records" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#64748B" strokeOpacity={0.25} />
+                <XAxis dataKey="stage" tick={{ fill: '#94A3B8', fontSize: 10.5 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
+                <Bar dataKey="count" fill="#38BDF8" radius={[6, 6, 0, 0]} name="Records" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -284,11 +284,11 @@ export function AnalyticsView() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={incidentPriorityData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF2" />
-                <XAxis dataKey="priority" tick={{ fill: '#36454F', fontSize: 11 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                <Bar dataKey="count" fill="#5A9EC0" radius={[6, 6, 0, 0]} name="Incidents" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#64748B" strokeOpacity={0.25} />
+                <XAxis dataKey="priority" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
+                <Bar dataKey="count" fill="#60A5FA" radius={[6, 6, 0, 0]} name="Incidents" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -302,11 +302,11 @@ export function AnalyticsView() {
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={hospitalReadinessData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF2" />
-                <XAxis dataKey="status" tick={{ fill: '#36454F', fontSize: 10 }} />
-                <YAxis allowDecimals={false} tick={{ fill: '#36454F', fontSize: 11 }} />
-                <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                <Bar dataKey="count" fill="#168C83" radius={[6, 6, 0, 0]} name="Hospitals" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#64748B" strokeOpacity={0.25} />
+                <XAxis dataKey="status" tick={{ fill: '#94A3B8', fontSize: 10 }} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                <Tooltip cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }} contentStyle={{ borderRadius: '10px', borderColor: 'var(--ops-border)', backgroundColor: 'var(--ops-surface)', color: 'var(--ops-text)', fontSize: 12 }} />
+                <Bar dataKey="count" fill="#2DD4BF" radius={[6, 6, 0, 0]} name="Hospitals" />
               </BarChart>
             </ResponsiveContainer>
           </div>

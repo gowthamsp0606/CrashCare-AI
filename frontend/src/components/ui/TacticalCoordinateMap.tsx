@@ -536,8 +536,8 @@ export function TacticalCoordinateMap({
                   strokeLinejoin="round"
                   points={pointsStr}
                 />
-                {midPt && midPt.x > 40 && midPt.x < viewportWidth - 80 && midPt.y > 20 && midPt.y < height - 20 && (
-                  <g transform={`translate(${midPt.x}, ${midPt.y - 12})`}>
+                {midPt && midPt.x > 48 && midPt.x < viewportWidth - 80 && midPt.y > 24 && midPt.y < height - 24 && (
+                  <g transform={`translate(${midPt.x}, ${midPt.y + 14})`}>
                     <rect
                       x={-48}
                       y={-11}
@@ -599,7 +599,7 @@ export function TacticalCoordinateMap({
           {singles.map(({ marker, x, y }) => {
             const isSel = marker.selected || marker.id === activeSelectedId;
             const isHov = hoveredId === marker.id;
-            const showLabel = marker.kind === 'incident' || isSel || isHov;
+            const showLabel = marker.kind === 'incident' || isHov || (isSel && !incidentMarker);
             const isCritical = marker.label.toUpperCase().includes('CRITICAL') || marker.kind === 'incident';
 
             const fill =
@@ -618,7 +618,7 @@ export function TacticalCoordinateMap({
             const pillW = Math.max(84, shortLabel.length * 6.1 + 14);
             const flipLeft = x + 12 + pillW > viewportWidth - 10;
             const labelOffsetX = flipLeft ? -12 - pillW : 12;
-            const clampedDy = y < 28 ? 10 : y > height - 28 ? -24 : -9;
+            const clampedDy = y < 34 ? 12 : -26;
 
             return (
               <g

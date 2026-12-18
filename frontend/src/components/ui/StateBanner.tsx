@@ -130,10 +130,10 @@ export function SafetyNoticeBanner({
 }) {
   const palette =
     tone === 'red'
-      ? 'bg-red-50/90 border-red-200 text-red-900'
+      ? 'bg-red-50/90 border-red-200 text-red-900 dark:bg-red-500/15 dark:border-red-400/35 dark:text-red-200'
       : tone === 'amber'
-        ? 'bg-amber-50/90 border-amber-200 text-amber-900'
-        : 'bg-[#EEF6FA] border-[#CFE3EE] text-deep-navy';
+        ? 'bg-amber-50/90 border-amber-200 text-amber-900 dark:bg-amber-500/15 dark:border-amber-400/35 dark:text-amber-200'
+        : 'bg-[#EEF6FA] border-[#CFE3EE] text-deep-navy dark:bg-[#17233B] dark:border-[#2A3F60] dark:text-slate-100';
 
   return (
     <div className={`rounded-xl border px-4 py-3 flex items-start gap-3 ${palette}`}>

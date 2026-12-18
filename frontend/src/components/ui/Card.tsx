@@ -29,12 +29,12 @@ interface SectionHeaderProps {
 
 export function SectionHeader({ title, subtitle, action }: SectionHeaderProps) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
+    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div className="min-w-0">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-deep-navy">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-charcoal/75 max-w-3xl">{subtitle}</p>}
       </div>
-      {action && <div className="flex flex-wrap items-center gap-2 shrink-0">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2 min-w-0">{action}</div>}
     </div>
   );
 }

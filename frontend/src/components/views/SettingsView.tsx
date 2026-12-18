@@ -255,8 +255,11 @@ export function SettingsView() {
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h3 className="text-base font-bold text-deep-navy flex items-center gap-2">
               <Database className="h-4 w-4 text-teal-700" />
-              External Data Providers & Provenance Audit
+              External Data Providers &amp; Provenance Audit
             </h3>
+            <span className="text-[11px] font-mono text-ops-muted">
+              Checked: {formatUtcTimestamp(provenance.external_status.checked_at)}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">

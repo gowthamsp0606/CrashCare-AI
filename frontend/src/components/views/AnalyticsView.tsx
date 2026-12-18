@@ -7,6 +7,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -102,13 +103,25 @@ export function AnalyticsView() {
 
   const workflowData = useMemo(
     () => [
-      { stage: 'Incidents', count: incidents.length },
-      { stage: 'Proposals', count: replay?.proposals.length ?? 0 },
-      { stage: 'Dispatches', count: dispatches.length },
-      { stage: 'Verified Hosp', count: hospitals.filter((h) => h.readiness_status === 'VERIFIED_AVAILABLE').length },
+      { stage: 'Approved Incidents', count: incidents.length },
+      { stage: 'Verified Evidence', count: events.filter((e) => e.processing_status === 'VERIFIED').length },
+      { stage: 'Active Dispatches', count: dispatches.length },
+      { stage: 'Verified Hospitals', count: hospitals.filter((h) => h.readiness_status === 'VERIFIED_AVAILABLE').length },
     ],
-    [incidents, replay, dispatches, hospitals]
+    [incidents, events, dispatches, hospitals]
   );
+
+  const decisionMetrics = useMemo(() => {
+    const verifiedHospCount = hospitals.filter((h) => h.readiness_status === 'VERIFIED_AVAILABLE').length;
+    const hospRate = hospitals.length > 0 ? Math.round((verifiedHospCount / hospitals.length) * 100) : 0;
+    const reviewedProps = (replay?.proposals || []).filter((p) => p.approval_status !== 'PENDING');
+    const approvedProps = reviewedProps.filter((p) => p.approval_status === 'APPROVED');
+    const approvalPrecision =
+      reviewedProps.length > 0 ? Math.round((approvedProps.length / reviewedProps.length) * 100) : null;
+    const conflictCount = events.filter((e) => e.processing_status === 'CONFLICTING').length;
+    const conflictRate = events.length > 0 ? Math.round((conflictCount / events.length) * 100) : 0;
+    return { hospRate, verifiedHospCount, approvalPrecision, approvedCount: approvedProps.length, conflictCount, conflictRate };
+  }, [hospitals, replay, events]);
 
   const incidentPriorityData = useMemo(() => {
     const counts: Record<string, number> = { CRITICAL: 0, HIGH: 0, MEDIUM: 0, LOW: 0 };
@@ -151,6 +164,33 @@ export function AnalyticsView() {
         }
       />
 
+      {/* Decision-Quality Metrics Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-ops-muted">Verified Hospital Ratio</p>
+          <p className="text-2xl font-bold text-[#168C83] mt-1 tabular-nums">{decisionMetrics.hospRate}%</p>
+          <p className="text-xs text-ops-muted mt-0.5">
+            {decisionMetrics.verifiedHospCount} of {hospitals.length} registered facilities holding fresh verification
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-ops-muted">Fusion Review Acceptance</p>
+          <p className="text-2xl font-bold text-ops-text mt-1 tabular-nums">
+            {decisionMetrics.approvalPrecision !== null ? `${decisionMetrics.approvalPrecision}%` : 'Pending'}
+          </p>
+          <p className="text-xs text-ops-muted mt-0.5">
+            {decisionMetrics.approvedCount} approved out of reviewed pairs ({replay?.proposals.length ?? 0} stored proposals)
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-ops-muted">Conflict Preservation Rate</p>
+          <p className="text-2xl font-bold text-amber-600 dark:text-amber-300 mt-1 tabular-nums">{decisionMetrics.conflictRate}%</p>
+          <p className="text-xs text-ops-muted mt-0.5">
+            {decisionMetrics.conflictCount} conflicting evidence record(s) visibly quarantined
+          </p>
+        </Card>
+      </div>
+
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
@@ -158,14 +198,23 @@ export function AnalyticsView() {
             <h3 className="text-sm font-bold text-deep-navy">Evidence Source Distribution</h3>
             <StatusBadge label="SQLite Live" tone="navy" />
           </div>
-          <div className="h-56 w-full">
+          <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={evidenceMixData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                <Pie
+                  data={evidenceMixData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="45%"
+                  outerRadius={76}
+                  label={({ name, percent }) => `${name} (${Math.round((percent || 0) * 100)}%)`}
+                >
                   {evidenceMixData.map((item, i) => (
                     <Cell key={i} fill={item.fill} />
                   ))}
                 </Pie>
+                <Legend verticalAlign="bottom" height={28} />
                 <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
               </PieChart>
             </ResponsiveContainer>

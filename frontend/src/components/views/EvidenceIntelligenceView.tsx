@@ -50,6 +50,9 @@ export function EvidenceIntelligenceView() {
   const [sourceGroupTab, setSourceGroupTab] = useState<EvidenceFilterTab>('ALL');
   const [selectedProposal, setSelectedProposal] = useState<FusionProposalRead | null>(null);
   const [selectedForLink, setSelectedForLink] = useState<string[]>([]);
+  const [selectedProposalIds, setSelectedProposalIds] = useState<string[]>([]);
+  const [showNoiseProposals, setShowNoiseProposals] = useState<boolean>(false);
+  const [showSimilarCollapsed, setShowSimilarCollapsed] = useState<boolean>(true);
   const [rawDetailsMap, setRawDetailsMap] = useState<Record<string, Record<string, unknown>>>({});
 
   const [dialogState, setDialogState] = useState<{
@@ -217,6 +220,37 @@ export function EvidenceIntelligenceView() {
       pushToast({
         title: 'Reviewer Action Failed',
         message: err instanceof Error ? err.message : 'Verify X-Admin-Token in Settings.',
+        tone: 'error',
+      });
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleBulkDecision = async (mode: 'approve' | 'reject') => {
+    if (selectedProposalIds.length === 0) return;
+    setActionLoading(true);
+    let ok = 0;
+    try {
+      for (const pid of selectedProposalIds) {
+        if (mode === 'approve') {
+          await crashcareService.approveFusionProposal(pid, 'Bulk reviewer approval');
+        } else {
+          await crashcareService.rejectFusionProposal(pid, 'Bulk reviewer rejection');
+        }
+        ok += 1;
+      }
+      pushToast({
+        title: `Bulk ${mode === 'approve' ? 'Approved' : 'Rejected'} ${ok} Proposal(s)`,
+        message: 'Immutable AuditLog entries recorded.',
+        tone: 'success',
+      });
+      setSelectedProposalIds([]);
+      await refreshGlobalState();
+    } catch (err) {
+      pushToast({
+        title: 'Bulk Review Error',
+        message: err instanceof Error ? err.message : 'Ensure X-Admin-Token is set in Settings.',
         tone: 'error',
       });
     } finally {
@@ -462,60 +496,161 @@ export function EvidenceIntelligenceView() {
 
         {/* Right: Multi-Source Fusion & Conflict Resolution */}
         <Card className="xl:col-span-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <h2 className="text-base font-bold text-deep-navy flex items-center gap-2">
               <GitMerge className="h-4 w-4 text-deep-navy" />
               Correlation Proposals ({replay?.proposals.length ?? 0})
             </h2>
+            <div className="flex items-center gap-2 text-[11px]">
+              <label className="inline-flex items-center gap-1 cursor-pointer text-ops-muted">
+                <input
+                  type="checkbox"
+                  checked={showNoiseProposals}
+                  onChange={(e) => setShowNoiseProposals(e.target.checked)}
+                />
+                Show Keep-Separate
+              </label>
+            </div>
           </div>
+
+          {selectedProposalIds.length > 0 && (
+            <div className="rounded-xl border border-ops-border bg-ops-elevated px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-ops-text">{selectedProposalIds.length} selected</span>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => void handleBulkDecision('approve')}
+                  className="cc-btn-teal py-1 px-2.5 text-[11px]"
+                >
+                  Bulk Approve
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => void handleBulkDecision('reject')}
+                  className="cc-btn-secondary py-1 px-2.5 text-[11px] text-red-700"
+                >
+                  Bulk Reject
+                </button>
+              </div>
+            </div>
+          )}
 
           {!replay || replay.proposals.length === 0 ? (
             <EmptyState
               title="No Correlation Proposals"
               description="Run Evidence Fusion to score cross-source geographic and temporal compatibility."
             />
-          ) : (
-            <>
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {replay.proposals.map((prop) => {
-                  const active = selectedProposal?.proposal_id === prop.proposal_id;
-                  return (
-                    <button
-                      key={prop.proposal_id}
-                      type="button"
-                      onClick={() => setSelectedProposal(prop)}
-                      className={`w-full text-left rounded-xl border p-3 transition-all ${
-                        active
-                          ? 'border-deep-navy bg-light-powder/55'
-                          : 'border-[#E2ECF2] bg-white hover:bg-[#F6F9FB]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-deep-navy">
-                          {Array.from(new Set(prop.contributing_evidences.map((c) => c.source_type))).join(' + ')} ·{' '}
-                          {formatPercent(prop.match_score)}
-                        </span>
-                        <StatusBadge label={prop.approval_status} />
-                      </div>
-                      <p className="text-[11px] text-charcoal/70 mt-1">
-                        {prop.contributing_evidences.length} items · {prop.classification.replace(/_/g, ' ')}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+          ) : (() => {
+            const visibleProps = showNoiseProposals
+              ? replay.proposals
+              : replay.proposals.filter((p) => p.classification !== 'KEEP_SEPARATE');
+            const displayProps = visibleProps.length > 0 ? visibleProps : replay.proposals;
+            // Group collapsed near-identical proposals sharing exact classification + rounded score + approval status
+            const buckets = new Map<string, FusionProposalRead[]>();
+            for (const p of displayProps) {
+              const key = `${p.classification}:${Math.round(p.match_score * 20)}:${p.approval_status}`;
+              if (!buckets.has(key)) buckets.set(key, []);
+              buckets.get(key)!.push(p);
+            }
+            const collapsedRows = Array.from(buckets.values());
 
-              {selectedProposal && (
-                <div className="rounded-2xl border border-[#E2ECF2] bg-[#FAFDFE] p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-deep-navy">
-                        Correlation Score: {formatPercent(selectedProposal.match_score)}
-                      </p>
-                      <p className="text-xs text-charcoal/75">{selectedProposal.classification.replace(/_/g, ' ')}</p>
+            return (
+              <>
+                <div className="flex items-center justify-between text-[11px] text-ops-muted">
+                  <span>Showing {showSimilarCollapsed ? collapsedRows.length : displayProps.length} proposal group(s)</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowSimilarCollapsed((s) => !s)}
+                    className="font-semibold text-[#168C83] hover:underline"
+                  >
+                    {showSimilarCollapsed ? `Expand all (${displayProps.length})` : 'Collapse similar'}
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {(showSimilarCollapsed ? collapsedRows.map((g) => ({ head: g[0], similar: g.length - 1 })) : displayProps.map((p) => ({ head: p, similar: 0 }))).map(
+                    ({ head: prop, similar }) => {
+                      const active = selectedProposal?.proposal_id === prop.proposal_id;
+                      const boxChecked = selectedProposalIds.includes(prop.proposal_id);
+                      const isPending = prop.approval_status.includes('PENDING') || prop.approval_status === 'MANUAL_REVIEW';
+                      return (
+                        <div
+                          key={prop.proposal_id}
+                          onClick={() => setSelectedProposal(prop)}
+                          className={`cursor-pointer rounded-xl border p-3 transition-all ${
+                            active
+                              ? 'border-[#168C83] bg-light-powder/55'
+                              : 'border-[#E2ECF2] bg-white hover:bg-[#F6F9FB]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isPending && (
+                                <input
+                                  type="checkbox"
+                                  checked={boxChecked}
+                                  aria-label={`Select proposal ${prop.proposal_id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) =>
+                                    setSelectedProposalIds((prev) =>
+                                      e.target.checked
+                                        ? [...prev, prop.proposal_id]
+                                        : prev.filter((id) => id !== prop.proposal_id)
+                                    )
+                                  }
+                                />
+                              )}
+                              <span className="text-xs font-bold text-deep-navy truncate">
+                                {Array.from(new Set(prop.contributing_evidences.map((c) => c.source_type))).join(' + ')} ·{' '}
+                                {formatPercent(prop.match_score)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {similar > 0 && (
+                                <span className="rounded-md bg-ops-elevated px-1.5 py-0.5 text-[10px] font-bold text-ops-muted">
+                                  +{similar} similar
+                                </span>
+                              )}
+                              <StatusBadge label={prop.approval_status} />
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-charcoal/70 mt-1">
+                            {prop.contributing_evidences.length} items · {prop.classification.replace(/_/g, ' ')}
+                          </p>
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+
+                {selectedProposal && (
+                  <div className="rounded-2xl border border-[#E2ECF2] bg-[#FAFDFE] p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-deep-navy">
+                          Correlation Score: {formatPercent(selectedProposal.match_score)}
+                        </p>
+                        <p className="text-xs text-charcoal/75">{selectedProposal.classification.replace(/_/g, ' ')}</p>
+                      </div>
+                      <StatusBadge label={selectedProposal.approval_status} />
                     </div>
-                    <StatusBadge label={selectedProposal.approval_status} />
-                  </div>
+
+                    {/* Side-by-Side Source Comparison */}
+                    {selectedProposal.contributing_evidences.length >= 2 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        {selectedProposal.contributing_evidences.slice(0, 2).map((ce, idx) => (
+                          <div key={ce.evidence_id} className="rounded-lg border border-ops-border bg-ops-surface p-2.5">
+                            <p className="font-bold text-ops-text">
+                              Source {idx === 0 ? 'A' : 'B'}: {ce.source_type}
+                            </p>
+                            <p className="text-ops-muted font-mono truncate">{ce.evidence_id}</p>
+                            <p className="text-ops-muted mt-0.5">{ce.event_category}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
 
                   {selectedProposal.conflicting_observations.length > 0 && (
                     <div className="rounded-xl border border-red-200 bg-red-50/80 p-3 text-xs text-red-900">
@@ -602,10 +737,11 @@ export function EvidenceIntelligenceView() {
                       ) : null;
                     })()}
                   </div>
-                </div>
-              )}
-            </>
-          )}
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </Card>
       </div>
 

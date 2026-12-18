@@ -29,6 +29,7 @@ from backend.app.services.cctv_service import (
     promote_candidate_to_evidence,
     validate_and_store_upload,
 )
+from backend.app.services.security import enforce_ingestion_rate_limit
 
 router = APIRouter(prefix="/cctv", tags=["CCTV Analysis"])
 
@@ -44,6 +45,7 @@ def _has_annotated_video(job: CCTVJob) -> bool:
     "/analyze",
     response_model=CCTVAnalyzeResponse,
     status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(enforce_ingestion_rate_limit)],
     summary="Upload a road CCTV video and start analysis",
 )
 def analyze_cctv_video(

@@ -210,6 +210,80 @@ export function EmergencyHandoverView() {
         <LoadingState message={`Preparing handover report for Incident #${selectedIncidentId}...`} />
       ) : intelHandover ? (
         <div className="space-y-5">
+          {/* 1-Page Print-Ready SBAR Clinical & Coordination Packet */}
+          <Card className="border-l-4 border-l-[#168C83] space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#168C83]">
+                  1-Page Print-Ready SBAR Transfer Summary
+                </span>
+                <h2 className="text-lg font-bold text-ops-text mt-0.5">
+                  CrashCare SBAR Packet · #{intelHandover.incident_id}
+                </h2>
+              </div>
+              <div className="flex items-center gap-3">
+                {/* Compact deterministic vector verification tag for printed handover */}
+                <div className="flex items-center gap-2 rounded-xl border border-ops-border bg-ops-elevated/60 px-2.5 py-1.5">
+                  <svg viewBox="0 0 28 28" className="h-8 w-8 text-ops-text shrink-0" aria-hidden="true">
+                    <rect x="2" y="2" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <rect x="4" y="4" width="4" height="4" fill="currentColor" />
+                    <rect x="18" y="2" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <rect x="20" y="4" width="4" height="4" fill="currentColor" />
+                    <rect x="2" y="18" width="8" height="8" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <rect x="4" y="20" width="4" height="4" fill="currentColor" />
+                    <rect x="13" y="13" width="4" height="4" fill="currentColor" />
+                    <rect x="20" y="15" width="6" height="4" fill="currentColor" />
+                    <rect x="14" y="22" width="5" height="4" fill="currentColor" />
+                  </svg>
+                  <div className="text-[10px] font-mono leading-tight">
+                    <span className="block font-bold text-ops-text">{intelHandover.handover_id.slice(0, 12)}</span>
+                    <span className="text-ops-muted">Shareable Handover Ref</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="cc-btn-teal text-xs py-2 no-print"
+                >
+                  <Printer className="h-3.5 w-3.5" /> Print 1-Page SBAR
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="rounded-xl border border-ops-border bg-ops-elevated/40 p-3 space-y-1">
+                <p className="font-bold text-red-600 dark:text-red-300 uppercase text-[10px] tracking-wider">S — Situation</p>
+                <p className="font-semibold text-ops-text">Incident #{intelHandover.incident_id}</p>
+                <p className="text-ops-muted">
+                  {Array.isArray(payload.preliminary_urgency_flags) ? payload.preliminary_urgency_flags.join(', ') : 'Urgency pending'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-ops-border bg-ops-elevated/40 p-3 space-y-1">
+                <p className="font-bold text-ops-text uppercase text-[10px] tracking-wider">B — Background</p>
+                <p className="font-semibold text-ops-text">{incEvents.length} linked source record(s)</p>
+                <p className="text-ops-muted">
+                  {incEvents.filter((e) => e.processing_status === 'VERIFIED').length} verified · Epistemic trail intact
+                </p>
+              </div>
+              <div className="rounded-xl border border-ops-border bg-ops-elevated/40 p-3 space-y-1">
+                <p className="font-bold text-amber-600 dark:text-amber-300 uppercase text-[10px] tracking-wider">A — Assessment (Non-Diagnostic)</p>
+                <p className="font-semibold text-ops-text">
+                  {Array.isArray(payload.potential_injury_concerns) && payload.potential_injury_concerns.length > 0
+                    ? `${payload.potential_injury_concerns.length} concern(s) flagged`
+                    : 'No injury flags'}
+                </p>
+                <p className="text-ops-muted">{String(payload.clinical_assessment_status || 'PENDING_CLINICAL_ASSESSMENT')}</p>
+              </div>
+              <div className="rounded-xl border border-ops-border bg-ops-elevated/40 p-3 space-y-1">
+                <p className="font-bold text-[#168C83] uppercase text-[10px] tracking-wider">R — Recommendation</p>
+                <p className="font-semibold text-ops-text truncate">
+                  {String(dispCoord.vehicle_registration || 'Ambulance Pending')} → {String(hospCoord.selected_hospital_name || 'Hospital Pending')}
+                </p>
+                <p className="text-ops-muted">Pre-alert: {String(hospCoord.pre_alert_status || 'NOT_SENT')}</p>
+              </div>
+            </div>
+          </Card>
+
           {/* Executive Transfer Header */}
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#DCEAF1]">

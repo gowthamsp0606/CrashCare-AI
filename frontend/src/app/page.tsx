@@ -13,6 +13,7 @@ import { EmergencyHandoverView } from '@/components/views/EmergencyHandoverView'
 import { SimulationCentreView } from '@/components/views/SimulationCentreView';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { AuditTrailView } from '@/components/views/AuditTrailView';
+import { ResponsibleAIView } from '@/components/views/ResponsibleAIView';
 import { SettingsView } from '@/components/views/SettingsView';
 import { PresentationWorkspace } from '@/components/views/PresentationWorkspace';
 
@@ -44,6 +45,8 @@ function CrashCareWorkspace() {
       return <AnalyticsView />;
     case 'audit':
       return <AuditTrailView />;
+    case 'responsible-ai':
+      return <ResponsibleAIView />;
     case 'settings':
       return <SettingsView />;
     default:

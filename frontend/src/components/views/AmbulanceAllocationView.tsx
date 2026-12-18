@@ -451,6 +451,57 @@ export function AmbulanceAllocationView() {
               </span>
             </div>
           </div>
+
+          {/* Candidate Score Breakdown + Why Not Nearest Callout */}
+          {(() => {
+            const closerExcluded = recommendation.excluded_ambulances.find(
+              (ex) =>
+                ex.route_distance_km != null &&
+                rec.route_distance_km != null &&
+                ex.route_distance_km <= rec.route_distance_km + 0.5
+            );
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-ops-border text-xs">
+                <div className="rounded-xl border border-ops-border bg-ops-surface p-3 space-y-2">
+                  <p className="font-bold text-ops-text uppercase text-[10px] tracking-wider">
+                    Capability-First Score Breakdown ({Math.round(rec.overall_score * 100)} / 100)
+                  </p>
+                  {[
+                    { label: 'Category Fit', v: rec.capability_score },
+                    { label: 'Equipment', v: rec.equipment_score },
+                    { label: 'Crew Certs', v: rec.crew_score },
+                    { label: 'ETA Factor', v: rec.travel_time_score },
+                  ].map((b) => (
+                    <div key={b.label} className="space-y-0.5">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="text-ops-muted">{b.label}</span>
+                        <span className="font-bold tabular-nums">{Math.round((b.v ?? 0) * 100)}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-ops-elevated overflow-hidden">
+                        <div className="h-full bg-[#168C83] rounded-full" style={{ width: `${Math.min(100, Math.round((b.v ?? 0) * 100))}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="rounded-xl border border-amber-300/60 bg-amber-50/40 dark:bg-amber-500/10 p-3 space-y-1">
+                  <p className="font-bold text-amber-800 dark:text-amber-300 uppercase text-[10px] tracking-wider">
+                    Why Not Nearest Vehicle?
+                  </p>
+                  {closerExcluded ? (
+                    <p className="text-xs text-ops-text leading-relaxed">
+                      Unit <strong>{closerExcluded.vehicle_registration}</strong> ({closerExcluded.category},{' '}
+                      {closerExcluded.route_distance_km?.toFixed(2)} km) is closer or equal in proximity,{' '}
+                      but was excluded: {closerExcluded.exclusion_reasons[0] || 'Lacks mandatory equipment/crew'}.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-ops-muted leading-relaxed">
+                      Mandatory airway, cardiac monitoring, and paramedic crew gates always execute BEFORE travel distance ranking.
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </Card>
       );
     }

@@ -23,6 +23,8 @@ import type {
 } from '@/types/crashcare';
 import { formatPercent } from '@/utils/formatters';
 import { Card, ExpandableDetail, SectionHeader } from '@/components/ui/Card';
+import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
+import { EvidenceSourceChip } from '@/components/ui/EvidenceSourceChip';
 import { IncidentWorkflowStepper } from '@/components/ui/IncidentWorkflowStepper';
 import { EmptyState, ErrorState, LoadingState, SafetyNoticeBanner } from '@/components/ui/StateBanner';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -360,43 +362,94 @@ export function InjuryIntelligenceView() {
             </div>
           </Card>
 
-          {/* Direct Observations vs AI Inference Separation */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="p-4 border-l-4 border-l-[#168C83] space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2">
-                  <Eye className="h-4 w-4 text-[#168C83]" /> Confirmed & Witness/Sensor Observations
-                </h3>
-                <StatusBadge label="DIRECT OBSERVATION" tone="teal" />
-              </div>
-              {directObservations.length === 0 ? (
-                <p className="text-xs text-charcoal/70">No direct responder or corroborated observations yet.</p>
-              ) : (
-                <ul className="space-y-1.5 text-xs text-charcoal/85 list-disc pl-4">
-                  {directObservations.map((obs, idx) => (
-                    <li key={idx}>{formatObsItem(obs)}</li>
-                  ))}
-                </ul>
-              )}
+          {/* Known / Inferred / Unknown Epistemic Triad + Non-Diagnostic Body-Region Concern Map */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <Card className="p-3.5 border-l-4 border-l-[#168C83]">
+              <EvidenceSourceChip kind="Confirmed" label="KNOWN (Direct Observations)" />
+              <p className="text-lg font-bold text-ops-text mt-1 tabular-nums">{directObservations.length} cue(s)</p>
+              <p className="text-[11px] text-ops-muted">Supplied by responder or corroborated sensor input</p>
+            </Card>
+            <Card className="p-3.5 border-l-4 border-l-amber-500">
+              <EvidenceSourceChip kind="AI-Inferred" label="INFERRED (Non-Diagnostic)" />
+              <p className="text-lg font-bold text-ops-text mt-1 tabular-nums">{intel.injury_concerns.length} concern(s)</p>
+              <p className="text-[11px] text-ops-muted">Advisory triage signals requiring clinician check</p>
+            </Card>
+            <Card className="p-3.5 border-l-4 border-l-red-500">
+              <EvidenceSourceChip kind="Conflicting" label="UNKNOWN (Unrecorded Vitals)" />
+              <p className="text-lg font-bold text-red-600 dark:text-red-300 mt-1 tabular-nums">
+                {intel.missing_information.length} field(s)
+              </p>
+              <p className="text-[11px] text-ops-muted">Vitals never fabricated when omitted by responders</p>
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <Card className="lg:col-span-4 flex flex-col items-center justify-center p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-ops-muted mb-2">
+                Implicated Anatomical Concern Zones
+              </p>
+              {(() => {
+                const catsJoined = intel.injury_concerns.map((c) => c.category.toUpperCase()).join(' ');
+                const headFlag = catsJoined.includes('HEAD') || catsJoined.includes('MULTI');
+                const chestFlag = catsJoined.includes('CHEST') || catsJoined.includes('CARDIAC') || catsJoined.includes('MULTI');
+                const spineFlag = catsJoined.includes('SPINE') || catsJoined.includes('BACK');
+                const limbFlag = catsJoined.includes('BLEED') || catsJoined.includes('FRACTURE') || catsJoined.includes('LIMB') || catsJoined.includes('MULTI');
+                return (
+                  <svg viewBox="0 0 180 210" className="w-40 h-44" role="img" aria-label="Body region concern indicators">
+                    {/* Silhouette outline */}
+                    <circle cx="90" cy="30" r="18" fill={headFlag ? 'rgba(239,68,68,0.28)' : 'rgba(148,163,184,0.18)'} stroke={headFlag ? '#EF4444' : '#64748B'} strokeWidth="2" />
+                    <rect x="64" y="54" width="52" height="58" rx="10" fill={chestFlag ? 'rgba(245,158,11,0.28)' : 'rgba(148,163,184,0.18)'} stroke={chestFlag ? '#F59E0B' : '#64748B'} strokeWidth="2" />
+                    <line x1="90" y1="56" x2="90" y2="112" stroke={spineFlag ? '#EF4444' : '#94A3B8'} strokeWidth={spineFlag ? 4 : 2} strokeDasharray="4 2" />
+                    <rect x="44" y="58" width="14" height="52" rx="6" fill={limbFlag ? 'rgba(245,158,11,0.22)' : 'rgba(148,163,184,0.14)'} stroke="#64748B" strokeWidth="1.5" />
+                    <rect x="122" y="58" width="14" height="52" rx="6" fill={limbFlag ? 'rgba(245,158,11,0.22)' : 'rgba(148,163,184,0.14)'} stroke="#64748B" strokeWidth="1.5" />
+                    <rect x="67" y="118" width="18" height="68" rx="7" fill={limbFlag ? 'rgba(245,158,11,0.28)' : 'rgba(148,163,184,0.18)'} stroke={limbFlag ? '#F59E0B' : '#64748B'} strokeWidth="1.8" />
+                    <rect x="95" y="118" width="18" height="68" rx="7" fill={limbFlag ? 'rgba(245,158,11,0.28)' : 'rgba(148,163,184,0.18)'} stroke={limbFlag ? '#F59E0B' : '#64748B'} strokeWidth="1.8" />
+                    <text x="90" y="202" textAnchor="middle" fontSize="9.5" fill="currentColor" className="opacity-70">
+                      {headFlag ? 'Head zone flagged · ' : ''}{chestFlag ? 'Thorax · ' : ''}{limbFlag ? 'Extremities' : 'Verify on scene'}
+                    </text>
+                  </svg>
+                );
+              })()}
             </Card>
 
-            <Card className="p-4 border-l-4 border-l-amber-500 space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-700" /> AI-Inferred Preliminary Signals
-                </h3>
-                <StatusBadge label="AI-INFERRED" tone="amber" />
-              </div>
-              {intel.inferred_observations.length === 0 ? (
-                <p className="text-xs text-charcoal/70">No standalone AI inferences flagged.</p>
-              ) : (
-                <ul className="space-y-1.5 text-xs text-charcoal/85 list-disc pl-4">
-                  {intel.inferred_observations.map((obs, idx) => (
-                    <li key={idx}>{formatObsItem(obs)}</li>
-                  ))}
-                </ul>
-              )}
-            </Card>
+            {/* Direct Observations vs AI Inference Separation */}
+            <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Card className="p-4 border-l-4 border-l-[#168C83] space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2">
+                    <Eye className="h-4 w-4 text-[#168C83]" /> Confirmed &amp; Sensor/Witness Cues
+                  </h3>
+                  <StatusBadge label="DIRECT OBSERVATION" tone="teal" />
+                </div>
+                {directObservations.length === 0 ? (
+                  <p className="text-xs text-charcoal/70">No direct responder or corroborated observations yet.</p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs text-charcoal/85 list-disc pl-4">
+                    {directObservations.map((obs, idx) => (
+                      <li key={idx}>{formatObsItem(obs)}</li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+
+              <Card className="p-4 border-l-4 border-l-amber-500 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-amber-700" /> AI-Inferred Preliminary Signals
+                  </h3>
+                  <StatusBadge label="AI-INFERRED" tone="amber" />
+                </div>
+                {intel.inferred_observations.length === 0 ? (
+                  <p className="text-xs text-charcoal/70">No standalone AI inferences flagged.</p>
+                ) : (
+                  <ul className="space-y-1.5 text-xs text-charcoal/85 list-disc pl-4">
+                    {intel.inferred_observations.map((obs, idx) => (
+                      <li key={idx}>{formatObsItem(obs)}</li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -421,6 +474,14 @@ export function InjuryIntelligenceView() {
                         </div>
                       </div>
                       <p className="text-xs text-charcoal/85 mt-1.5">{concern.explanation}</p>
+                      <div className="mt-2.5 max-w-xs">
+                        <ConfidenceMeter
+                          compact
+                          value={concern.confidence}
+                          label="Signal Confidence"
+                          uncertain={intel.clinical_review_status !== 'CLINICAL_REVIEW_RECORDED'}
+                        />
+                      </div>
                       <ExpandableDetail title="Supporting cues & uncertainty notes" className="mt-3">
                         <ul className="text-xs text-charcoal/80 space-y-1 list-disc pl-4">
                           {(concern.supporting_evidence || []).map((obs, oIdx) => (

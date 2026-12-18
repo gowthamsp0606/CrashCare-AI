@@ -810,6 +810,29 @@ export function HospitalMatchingView() {
                 </span>
               </div>
             </div>
+
+            {/* Verified Capability Matrix (CT / Neurosurgery / ICU / Freshness) */}
+            <div className="pt-3 border-t border-ops-border overflow-x-auto">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-ops-muted mb-2">
+                Hospital Verification Matrix (Explicitly Verified — Never Inferred from OSM)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries({
+                  ...recHosp.specialty_verification,
+                  ...recHosp.facility_verification,
+                }).map(([key, st]) => {
+                  const statusStr = String(st).toUpperCase();
+                  const tone = statusStr === 'VERIFIED_AVAILABLE' ? 'teal' : statusStr.includes('STALE') || statusStr.includes('UNAVAILABLE') ? 'red' : 'amber';
+                  return (
+                    <StatusBadge
+                      key={key}
+                      label={`${key.replace(/_/g, ' ')}: ${statusStr.replace('VERIFIED_', '')}`}
+                      tone={tone}
+                    />
+                  );
+                })}
+              </div>
+            </div>
           </Card>
         ) : (
           <div className="rounded-2xl border border-red-200 bg-white p-5 shadow-card space-y-3">

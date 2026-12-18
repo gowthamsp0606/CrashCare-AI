@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FileClock, Filter, Search } from 'lucide-react';
+import { ChevronDown, Download, FileClock, Filter, Search } from 'lucide-react';
 import { useCommandCentre } from '@/context/CommandCentreContext';
 import { crashcareService } from '@/services/crashcareService';
 import { formatUtcTimestamp } from '@/utils/formatters';
@@ -27,6 +27,7 @@ export function AuditTrailView() {
   const [error, setError] = useState<string | null>(null);
   const [domainFilter, setDomainFilter] = useState<'ALL' | 'FUSION' | 'DISPATCH' | 'HOSPITAL'>('ALL');
   const [search, setSearch] = useState('');
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
 
   const loadAuditSources = useCallback(async () => {
     setLoading(true);
@@ -170,6 +171,55 @@ export function AuditTrailView() {
       <SectionHeader
         title="Audit & History"
         subtitle={`Chronological human & system decision ledger across Evidence Fusion, Ambulance Dispatch, and Hospital Pre-Alerts (${summary?.total_audit_logs ?? 0} total DB records).`}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const headers = ['timestamp', 'domain', 'incidentId', 'action', 'actor', 'entityRef', 'details'];
+                const csv = [
+                  headers.join(','),
+                  ...filtered.map((r) =>
+                    [
+                      r.timestamp,
+                      r.domain,
+                      r.incidentId ?? '',
+                      r.action,
+                      r.actor,
+                      `"${r.entityRef.replace(/"/g, '""')}"`,
+                      `"${r.details.replace(/"/g, '""')}"`,
+                    ].join(',')
+                  ),
+                ].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `crashcare-audit-log-${Date.now()}.csv`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="cc-btn-secondary text-xs py-1.5"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const blob = new Blob([JSON.stringify(filtered, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `crashcare-audit-log-${Date.now()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="cc-btn-secondary text-xs py-1.5"
+            >
+              <Download className="h-3.5 w-3.5" /> Export JSON
+            </button>
+          </div>
+        }
       />
 
       <SafetyNoticeBanner
@@ -235,40 +285,62 @@ export function AuditTrailView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCEAF1]">
-                {filtered.map((row) => (
-                  <tr key={row.id} className="hover:bg-[#FAFDFE]">
-                    <td className="py-3 px-4 text-charcoal/70 whitespace-nowrap font-mono text-[11px]">
-                      <span className="inline-flex items-center gap-1">
-                        <FileClock className="h-3.5 w-3.5 text-charcoal/50" />
-                        {formatUtcTimestamp(row.timestamp)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusBadge label={row.domain} tone="navy" />
-                    </td>
-                    <td className="py-3 px-4">
-                      {row.incidentId ? (
-                        <button
-                          type="button"
-                          onClick={() => openIncidentWorkspace(row.incidentId!, 'audit')}
-                          className="rounded-md bg-light-powder px-2 py-0.5 font-bold text-deep-navy hover:bg-powder-blue"
-                        >
-                          #{row.incidentId}
-                        </button>
-                      ) : (
-                        <span className="text-charcoal/55">—</span>
+                {filtered.map((row) => {
+                  const isExp = expandedRowId === row.id;
+                  return (
+                    <React.Fragment key={row.id}>
+                      <tr
+                        onClick={() => setExpandedRowId((cur) => (cur === row.id ? null : row.id))}
+                        className="hover:bg-[#FAFDFE] cursor-pointer"
+                      >
+                        <td className="py-3 px-4 text-charcoal/70 whitespace-nowrap font-mono text-[11px]">
+                          <span className="inline-flex items-center gap-1">
+                            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isExp ? 'rotate-180' : ''}`} />
+                            <FileClock className="h-3.5 w-3.5 text-charcoal/50" />
+                            {formatUtcTimestamp(row.timestamp)}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge label={row.domain} tone="navy" />
+                        </td>
+                        <td className="py-3 px-4">
+                          {row.incidentId ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openIncidentWorkspace(row.incidentId!, 'audit');
+                              }}
+                              className="rounded-md bg-light-powder px-2 py-0.5 font-bold text-deep-navy hover:bg-powder-blue"
+                            >
+                              #{row.incidentId}
+                            </button>
+                          ) : (
+                            <span className="text-charcoal/55">—</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge label={row.action} />
+                        </td>
+                        <td className="py-3 px-4 font-semibold text-deep-navy">{row.actor}</td>
+                        <td className="py-3 px-4 max-w-md">
+                          <p className="font-semibold text-deep-navy">{row.entityRef}</p>
+                          <p className="text-charcoal/75 line-clamp-1">{row.details}</p>
+                        </td>
+                      </tr>
+                      {isExp && (
+                        <tr className="bg-ops-elevated/40">
+                          <td colSpan={6} className="px-6 py-3 text-xs text-ops-text">
+                            <p className="font-bold text-[11px] uppercase tracking-wider text-ops-muted mb-1">
+                              Full Rationale &amp; Context
+                            </p>
+                            <p className="whitespace-pre-wrap">{row.details}</p>
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusBadge label={row.action} />
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-deep-navy">{row.actor}</td>
-                    <td className="py-3 px-4 max-w-md">
-                      <p className="font-semibold text-deep-navy">{row.entityRef}</p>
-                      <p className="text-charcoal/75">{row.details}</p>
-                    </td>
-                  </tr>
-                ))}
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

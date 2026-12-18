@@ -188,12 +188,30 @@ def run_fusion_pipeline(
     for pair in pair_results:
         ev_a = ev_by_uuid[pair.evidence_a_id]
         ev_b = ev_by_uuid[pair.evidence_b_id]
-        pair_key = (min(ev_a.id, ev_b.id), max(ev_a.id, ev_b.id))
+        min_id, max_id = min(ev_a.id, ev_b.id), max(ev_a.id, ev_b.id)
+        pair_key = (min_id, max_id)
         linked_grp = pair_to_group.get(pair_key)
+
+        # Canonicalize: avoid flooding global scans with unrelated cross-city (>50km) or separate-incident noise
+        is_cross_incident = (
+            ev_a.incident_id is not None
+            and ev_b.incident_id is not None
+            and ev_a.incident_id != ev_b.incident_id
+        )
+        is_cross_city = pair.distance_meters is not None and pair.distance_meters > 50000.0
+        if (
+            evidence_ids is None
+            and pair.classification.value == "KEEP_SEPARATE"
+            and (is_cross_incident or is_cross_city)
+            and pair_key not in existing_proposals
+        ):
+            continue
 
         existing_prop = existing_proposals.get(pair_key)
         if existing_prop is not None:
             if existing_prop.approval_status == "PENDING":
+                existing_prop.evidence_a_id = min_id
+                existing_prop.evidence_b_id = max_id
                 existing_prop.fusion_group_id = linked_grp.id if linked_grp else None
                 existing_prop.match_score = pair.match_score
                 existing_prop.classification = pair.classification.value
@@ -212,8 +230,8 @@ def run_fusion_pipeline(
         else:
             prop = FusionProposal(
                 fusion_group_id=linked_grp.id if linked_grp else None,
-                evidence_a_id=ev_a.id,
-                evidence_b_id=ev_b.id,
+                evidence_a_id=min_id,
+                evidence_b_id=max_id,
                 match_score=pair.match_score,
                 classification=pair.classification.value,
                 geographic_score=pair.geographic_score,

@@ -23,6 +23,7 @@ import {
   MonitorPlay,
   Moon,
   RefreshCw,
+  Scale,
   Search,
   Settings,
   ShieldCheck,
@@ -58,6 +59,7 @@ const PRIMARY_BOTTOM: NavEntry[] = [
   { id: 'simulation', label: 'Simulation Lab', icon: FlaskConical },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   { id: 'audit', label: 'Audit & History', icon: FileClock },
+  { id: 'responsible-ai', label: 'Responsible AI', icon: Scale },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 

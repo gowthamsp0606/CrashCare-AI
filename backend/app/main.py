@@ -178,6 +178,33 @@ def create_app() -> FastAPI:
             content=payload.model_dump(),
         )
 
+    @application.get(
+        "/health/details",
+        tags=["System"],
+        summary="Detailed backend and external dependency health status",
+    )
+    def health_details() -> JSONResponse:
+        """Report database probe plus cached status for OSRM, Overpass, Nominatim, and MoRTH."""
+        is_connected, error_message = check_database_connection()
+        ext_summary: dict = {}
+        try:
+            from backend.app.services.external_data_manager import get_external_data_status
+
+            with SessionLocal() as db:
+                ext_summary = get_external_data_status(db, settings=settings)
+        except Exception as exc:  # pragma: no cover - defensive health guard
+            ext_summary = {"error": str(exc)}
+
+        return JSONResponse(
+            status_code=status.HTTP_200_OK if is_connected else status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "healthy" if is_connected else "unhealthy",
+                "database": "connected" if is_connected else "disconnected",
+                "database_error": error_message,
+                "dependencies": ext_summary,
+            },
+        )
+
     application.include_router(api_router, prefix=settings.api_v1_prefix)
     return application
 

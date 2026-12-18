@@ -241,12 +241,12 @@ Supporting demo guides & visual captures:
 
 ## 8. Team
 
-| Member | Role | What They Built | Links / Contact |
-|---|---|---|---|
-| **Gowtham SP** | Team Lead & Full-Stack AI Systems Architect | FastAPI backend, SQLite models, evidence fusion & injury intelligence, BLS/ALS/CCT & hospital matchers, Live Context adapters, Next.js Command Centre UI, and `88`-case automated test suite | [@gowthamsp0606](https://github.com/gowthamsp0606) · `gowtham06062007@gmail.com` <!-- TODO(human): add LinkedIn URL --> |
-| **Samvreth G** | Computer Vision & Telemetry Engineer | YOLOv8n + ByteTrack CCTV processing pipeline (`ai/detection.py`, `ai/video_processor.py`, `ai/accident_analysis.py`), IoT scenario simulation & webhook payload design | <!-- TODO(human): add GitHub/LinkedIn handle for Samvreth G --> *(TODO)* |
-| **Vishnu Varman V** | Geospatial Routing & Open-Data Integration | OpenStreetMap Overpass facility discovery, OSRM route geometry & ETA pipeline, Nominatim privacy-safe geocoding, and MoRTH 2022 baseline datasets | <!-- TODO(human): add GitHub/LinkedIn handle for Vishnu Varman V --> *(TODO)* |
-| **Alex Angelo** | Frontend Experience, Handover Workflow & QA | Command Centre usability workflows, SBAR Emergency Handover views, mobile `/witness` reporting UX, documentation & end-to-end validation | <!-- TODO(human): add GitHub/LinkedIn handle for Alex Angelo --> *(TODO)* |
+| Member | Role | What They Built |
+|---|---|---|
+| **Gowtham SP** | Team Lead & Full-Stack AI Systems Architect ([@gowthamsp0606](https://github.com/gowthamsp0606) · `gowtham06062007@gmail.com`) <!-- TODO(human): add LinkedIn URL if desired --> | FastAPI backend, SQLite models, evidence fusion & injury intelligence, BLS/ALS/CCT & hospital matchers, Live Context adapters, Next.js Command Centre UI, and `88`-case automated test suite |
+| **Samvreth G** | Computer Vision & Telemetry Engineer <!-- TODO(human): add GitHub/LinkedIn handle for Samvreth G if available --> | YOLOv8n + ByteTrack CCTV processing pipeline (`ai/detection.py`, `ai/video_processor.py`, `ai/accident_analysis.py`), IoT scenario simulation & webhook payload design |
+| **Vishnu Varman V** | Geospatial Routing & Open-Data Integration <!-- TODO(human): add GitHub/LinkedIn handle for Vishnu Varman V if available --> | OpenStreetMap Overpass facility discovery, OSRM route geometry & ETA pipeline, Nominatim privacy-safe geocoding, and MoRTH 2022 baseline datasets |
+| **Alex Angelo** | Frontend Experience, Handover Workflow & QA <!-- TODO(human): add GitHub/LinkedIn handle for Alex Angelo if available --> | Command Centre usability workflows, SBAR Emergency Handover views, mobile `/witness` reporting UX, documentation & end-to-end validation |
 
 ---
 

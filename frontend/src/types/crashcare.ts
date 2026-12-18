@@ -531,7 +531,6 @@ export interface RealGeographyResponse {
 }
 
 
-
 export interface EquipmentItemRead {
   id: number;
   equipment_code: string;
@@ -853,7 +852,6 @@ export interface RealGeographyResponse {
   eligible_verified_count: number;
   osm_mapped_count: number;
 }
-
 
 
 export interface AmbulanceHistoryResponse {
@@ -1262,6 +1260,136 @@ export interface RealGeographyResponse {
   excluded_count: number;
   eligible_verified_count: number;
   osm_mapped_count: number;
+}
+
+export type DataMode = 'SIMULATION' | 'HYBRID' | 'LIVE-CONTEXT';
+
+export type AdapterStatus =
+  | 'LIVE'
+  | 'CACHED'
+  | 'FALLBACK'
+  | 'STALE'
+  | 'SIMULATION'
+  | 'NOT_CONFIGURED'
+  | 'READY'
+  | 'ERROR';
+
+export interface NormalizedEnvelope<T = Record<string, unknown>> {
+  data: T;
+  source: string;
+  provider_name: string;
+  fetched_at: string;
+  ttl: number;
+  status: AdapterStatus;
+  latency_ms: number | null;
+  from_cache: boolean;
+  cache_age_seconds: number | null;
+  attribution: string;
+  attribution_url: string;
+  method: string;
+  error: string | null;
+}
+
+export interface AdapterStatusEntry {
+  provider_name: string;
+  display_name: string;
+  status: AdapterStatus;
+  last_success: string | null;
+  last_attempt: string | null;
+  latency_ms: number | null;
+  cache_age_seconds: number | null;
+  ttl_seconds: number;
+  rate_limit_state: string;
+  circuit_state: string;
+  requires_key: boolean;
+  attribution: string;
+  attribution_url: string;
+  endpoint_url: string;
+  last_error: string | null;
+}
+
+export interface DataSourcesStatusResponse {
+  checked_at: string;
+  default_data_mode: string;
+  adapters: AdapterStatusEntry[];
+}
+
+export interface WeatherContextData {
+  temperature_c: number | null;
+  precipitation_mm: number | null;
+  visibility_m: number | null;
+  wind_speed_kmh: number | null;
+  weather_code: number | null;
+  condition_label: string;
+  road_condition_risk: string;
+  risk_factors: string[];
+  severe_weather_alert: boolean;
+}
+
+export interface TrafficContextData {
+  configured: boolean;
+  vendor?: string;
+  congestion_level: string;
+  current_speed_kmh: number | null;
+  free_flow_speed_kmh: number | null;
+  confidence?: number;
+  eta_multiplier: number;
+  road_closure?: boolean;
+  note?: string;
+}
+
+export interface AreaRiskData {
+  historical_risk_tier: string;
+  historical_risk_score: number;
+  state_ut: string;
+  morth_year: number;
+  morth_total_accidents: number | null;
+  morth_persons_killed: number | null;
+  morth_severity_per_100: number | null;
+  corridor_class: string;
+  factors: string[];
+  label: string;
+  method: string;
+}
+
+export interface RoadPOIItem {
+  source_id: string;
+  name: string;
+  amenity: 'police' | 'fuel' | string;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+}
+
+export interface IncidentLiveContextResponse {
+  incident_id: number | null;
+  coordinates: { latitude: number; longitude: number };
+  assembled_at: string;
+  address: NormalizedEnvelope<ReverseGeocodeResponse>;
+  weather: NormalizedEnvelope<WeatherContextData>;
+  road_attributes: {
+    osm_id: string | null;
+    name: string;
+    highway_class: string;
+    maxspeed: string | null;
+    lanes: string | null;
+    lit: string | null;
+    surface: string | null;
+    junction: string | null;
+  };
+  nearby_police: RoadPOIItem[];
+  nearby_fuel: RoadPOIItem[];
+  road_and_poi_meta: Omit<NormalizedEnvelope<Record<string, unknown>>, 'data'>;
+  traffic: NormalizedEnvelope<TrafficContextData>;
+  area_risk: NormalizedEnvelope<AreaRiskData>;
+  time_of_day: { ist_hour: number; window: string };
+  context_risk: {
+    level: 'LOW' | 'ELEVATED' | 'HIGH' | string;
+    score_points: number;
+    factors: string[];
+    clinical_isolation_notice: string;
+  };
+  stale_sources: string[];
 }
 
 

@@ -5,6 +5,7 @@ import { crashcareService } from '@/services/crashcareService';
 import { getApiBaseUrl, getReviewerToken, setReviewerToken } from '@/services/apiClient';
 import type {
   AnalyticsSummaryResponse,
+  DataMode,
   HealthResponse,
   IncidentRead,
   IncidentWorkspaceTab,
@@ -39,6 +40,8 @@ interface CommandCentreContextValue {
   updateReviewerToken: (token: string) => void;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
+  dataMode: DataMode;
+  setDataMode: (mode: DataMode) => void;
   refreshGlobalState: () => Promise<void>;
   refreshNonce: number;
   toasts: ToastItem[];
@@ -57,11 +60,44 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [summary, setSummary] = useState<AnalyticsSummaryResponse | null>(null);
-  const [incidents, setIncidents] = useState<IncidentRead[]>([]);
+  const [rawIncidents, setRawIncidents] = useState<IncidentRead[]>([]);
   const [apiBaseUrl, setApiBaseUrlState] = useState<string>(getApiBaseUrl());
   const [reviewerTokenPresent, setReviewerTokenPresent] = useState<boolean>(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [dataMode, setDataModeState] = useState<DataMode>('HYBRID');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
+
+  useEffect(() => {
+    try {
+      const savedMode = localStorage.getItem('crashcare.data_mode');
+      if (savedMode === 'SIMULATION' || savedMode === 'HYBRID' || savedMode === 'LIVE-CONTEXT') {
+        setDataModeState(savedMode);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const setDataMode = useCallback((mode: DataMode) => {
+    setDataModeState(mode);
+    try {
+      localStorage.setItem('crashcare.data_mode', mode);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  const incidents = React.useMemo(
+    () => (dataMode === 'LIVE-CONTEXT' ? rawIncidents.filter((i) => !i.simulation_mode) : rawIncidents),
+    [dataMode, rawIncidents]
+  );
+
+  useEffect(() => {
+    setSelectedIncidentId((prev) => {
+      if (prev && incidents.some((i) => i.id === prev)) return prev;
+      return incidents.length > 0 ? incidents[0].id : null;
+    });
+  }, [incidents]);
 
   useEffect(() => {
     try {
@@ -133,7 +169,7 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
       setHealth(h);
       setHealthError(null);
       setSummary(s);
-      setIncidents(incs);
+      setRawIncidents(incs);
       setSelectedIncidentId((prev) => {
         if (prev && incs.some((i) => i.id === prev)) return prev;
         return incs.length > 0 ? incs[0].id : null;
@@ -172,6 +208,8 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
         updateReviewerToken,
         theme,
         toggleTheme,
+        dataMode,
+        setDataMode,
         refreshGlobalState,
         refreshNonce,
         toasts,

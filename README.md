@@ -163,4 +163,16 @@ cd frontend ; copy .env.local.example .env.local ; npm install ; npm run dev -- 
 | **Gowtham SP** | Lead Architect & Full-Stack Engineer ([@gowthamsp0606](https://github.com/gowthamsp0606)) | System architecture, FastAPI backend, SQLite/SQLAlchemy schemas, Canonical Evidence Fusion, Next.js 14 Dark/Light Ops Command Centre UI, and deployment configuration. |
 | **Samvreth G** | Computer Vision & AI Engineer | YOLOv8n/OpenCV detection & tracking pipeline (`ai/detection.py`, `ai/video_processor.py`), temporal accident-candidate analysis (`ai/accident_analysis.py`), and CCTV ingestion workflows. |
 | **Vishnu Varman V** | Geospatial & Coordination Engineer | OpenStreetMap Slippy-Tile & Overpass facility discovery, OSRM road routing & Nominatim geocoding, capability-first BLS/ALS/CCT ambulance & hospital matching engines, and Salem real-geography coordination. |
-| **Alex Angelo** | Simulation, Safety & QA Engineer | Repeatable Hero Reset & Safe-Failure Escalation scenarios, MoRTH 2022 baseline analytics, SBAR handover & Responsible AI safeguards, and automated `pytest` (82 tests) + E2E QA validation. |
+| **Alex Angelo** | Simulation, Safety & QA Engineer | Repeatable Hero Reset & Safe-Failure Escalation scenarios, MoRTH 2022 baseline analytics, SBAR handover & Responsible AI safeguards, and automated `pytest` + E2E QA validation. |
+
+---
+
+## 9. Live Context Integration Changelog (Real-Data Layer)
+
+- **Feasibility & Production Roadmap**: See [`docs/FEASIBILITY.md`](docs/FEASIBILITY.md).
+- **Mobile Field Intake**: [`/witness`](frontend/src/app/witness/page.tsx) (browser GPS with consent + camera photo upload).
+- **Hardened Webhook / MQTT / ESP32 Simulator**: `POST /api/v1/ingest/webhook/iot` + [`simulation/send_real_ingest.py`](simulation/send_real_ingest.py) (`X-Ingest-Key`, `HMAC-SHA256`, `Idempotency-Key`).
+- **Integrated Data Sources (`backend/app/data_sources/`)**:
+  - **Keyless / Active Today**: **Open-Meteo** (weather/precipitation/visibility/WMO code), **OSM Overpass** (hospitals + bounded corridor road tags + Police & Fuel POIs), **OSRM** (configurable self-hosted/public routing), **Nominatim** (1 req/s cached reverse geocoding), **MoRTH 2022 CSV** (baseline + road-context historical area risk estimate).
+  - **Key-Gated Optional (Degrades cleanly to `NOT_CONFIGURED`)**: **TomTom Flow v4 / HERE Traffic Flow v7** (`TOMTOM_API_KEY` / `HERE_API_KEY`), **data.gov.in OGD API** (`DATA_GOV_IN_API_KEY`), **ABDM Health Facility Registry** (`ABDM_CLIENT_ID` / `ABDM_CLIENT_SECRET` — sandbox registration at `sandbox.abdm.gov.in` required; no unauthenticated public ABDM lookup endpoint exists, so OSM Overpass remains active for facility discovery).
+  - **Explicitly Simulated Today**: Patient trauma assessments/vitals (`UNKNOWN` until entered), `BLS / ALS / CCT` ambulance fleet live GPS/crew, hospital Neuro ICU/CT bed availability (subject to 1800s TTL staleness enforcement), and seeded scenario crash events (filtered out automatically when switching the global header toggle from `HYBRID` / `SIMULATION` to `LIVE-CONTEXT`).

@@ -134,3 +134,41 @@ class AccidentStatisticRecord(Base):
     imported_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_utc_now
     )
+
+
+class ExternalContextCache(Base):
+    """Persistent TTL cache backing DataSourceAdapters (weather, road context, traffic, black-spot)."""
+
+    __tablename__ = "external_context_cache"
+    __table_args__ = (
+        UniqueConstraint("provider_name", "cache_key", name="uq_ext_context_provider_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider_name: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    cache_key: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="CACHED")
+    payload: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    attribution: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    ttl_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=600)
+    latency_ms: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now, index=True
+    )
+
+
+class IngestIdempotencyRecord(Base):
+    """Idempotency key registry for hardened external IoT, witness, and webhook ingestion."""
+
+    __tablename__ = "ingest_idempotency_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    idempotency_key: Mapped[str] = mapped_column(String(160), unique=True, nullable=False, index=True)
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    endpoint: Mapped[str] = mapped_column(String(120), nullable=False)
+    evidence_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    response_payload: Mapped[Dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utc_now
+    )

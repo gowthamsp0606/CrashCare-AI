@@ -22,8 +22,10 @@ from backend.app.models.dispatch import (
 from backend.app.models.evidence import Evidence
 from backend.app.models.external_data import (
     AccidentStatisticRecord,
+    ExternalContextCache,
     ExternalDataSourceState,
     GeocodingCache,
+    IngestIdempotencyRecord,
     MappedFacility,
 )
 from backend.app.models.hospital import Hospital
@@ -55,8 +57,10 @@ __all__ = [
     "AccidentCandidateRecord",
     "AccidentStatisticRecord",
     "Ambulance",
+    "ExternalContextCache",
     "ExternalDataSourceState",
     "GeocodingCache",
+    "IngestIdempotencyRecord",
     "MappedFacility",
     "AmbulanceCapabilityProfile",
     "AmbulanceEquipment",

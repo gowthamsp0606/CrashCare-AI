@@ -16,8 +16,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} antialiased text-deep-navy bg-[#F6F9FB]`}>
+    <html lang="en" data-theme="dark" className="dark">
+      <body className={`${inter.className} antialiased`}>
         {children}
       </body>
     </html>

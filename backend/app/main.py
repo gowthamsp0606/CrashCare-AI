@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from backend.app.config import Settings, get_settings
 from backend.app.database import SessionLocal, check_database_connection, init_db
 from backend.app.routes import api_router
+from backend.app.routes.data_sources import root_router as data_sources_root_router
 from backend.app.schemas.common import ErrorResponse, HealthResponse, RootResponse
 
 logger = logging.getLogger(__name__)
@@ -206,6 +207,7 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(api_router, prefix=settings.api_v1_prefix)
+    application.include_router(data_sources_root_router)
     return application
 
 

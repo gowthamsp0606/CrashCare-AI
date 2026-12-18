@@ -25,8 +25,10 @@ import type {
   HospitalPreAlertRead,
   HospitalRead,
   HospitalReadinessResponse,
-  HospitalRecommendationResponse,
+  DataSourcesStatusResponse,
   HeroResetResponse,
+  HospitalRecommendationResponse,
+  IncidentLiveContextResponse,
   SafeFailureResponse,
   IncidentIntelligenceResponse,
   IncidentRead,
@@ -457,6 +459,29 @@ export const crashcareService = {
     apiRequest<SafeFailureResponse>('/api/v1/simulation/safe-failure', {
       method: 'POST',
     }),
+
+  getDataSourcesStatus: () =>
+    apiRequest<DataSourcesStatusResponse>('/api/data-sources/status'),
+
+  refreshDataSources: (lat?: number, lon?: number) => {
+    const q = new URLSearchParams();
+    if (lat !== undefined) q.set('lat', String(lat));
+    if (lon !== undefined) q.set('lon', String(lon));
+    const suffix = q.toString() ? `?${q.toString()}` : '';
+    return apiRequest<Record<string, unknown>>(`/api/data-sources/refresh${suffix}`, {
+      method: 'POST',
+    });
+  },
+
+  getIncidentLiveContext: (incidentId: number, forceRefresh = false) =>
+    apiRequest<IncidentLiveContextResponse>(
+      `/api/v1/context/incidents/${incidentId}?force_refresh=${forceRefresh}`
+    ),
+
+  getLocationLiveContext: (lat: number, lon: number, forceRefresh = false) =>
+    apiRequest<IncidentLiveContextResponse>(
+      `/api/v1/context/location?lat=${lat}&lon=${lon}&force_refresh=${forceRefresh}`
+    ),
 
   getDataProvenance: () => apiRequest<DataProvenanceResponse>('/api/v1/data-provenance'),
 };

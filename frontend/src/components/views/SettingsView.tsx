@@ -312,6 +312,50 @@ export function SettingsView() {
         </Card>
       )}
 
+      {/* Honest Production Readiness Matrix */}
+      <Card className="space-y-3 border-l-4 border-l-[#168C83]">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2">
+            <Server className="h-4 w-4 text-[#168C83]" />
+            Honest Production Readiness Matrix
+          </h3>
+          <StatusBadge label="TRANSPARENCY" tone="teal" />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-ops-border text-[11px] font-bold uppercase text-ops-muted">
+                <th className="py-2 pr-3">Subsystem</th>
+                <th className="py-2 pr-3">Current Integration</th>
+                <th className="py-2">Production Deployment Target</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ops-border">
+              <tr>
+                <td className="py-2 pr-3 font-semibold text-ops-text">Weather &amp; Road Geometry</td>
+                <td className="py-2 pr-3"><StatusBadge label="LIVE KEYLESS" tone="teal" /></td>
+                <td className="py-2 text-ops-muted">Open-Meteo + OSM Overpass (self-host Overpass for heavy volume)</td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-semibold text-ops-text">Routing &amp; Address</td>
+                <td className="py-2 pr-3"><StatusBadge label="LIVE KEYLESS" tone="teal" /></td>
+                <td className="py-2 text-ops-muted">Configured OSRM server + 1 req/s cached Nominatim</td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-semibold text-ops-text">Traffic Flow &amp; ABDM HFR</td>
+                <td className="py-2 pr-3"><StatusBadge label="KEY-GATED READY" tone="amber" /></td>
+                <td className="py-2 text-ops-muted">Enable via TOMTOM_API_KEY / HERE_API_KEY &amp; ABDM sandbox credentials</td>
+              </tr>
+              <tr>
+                <td className="py-2 pr-3 font-semibold text-ops-text">Fleet CAD &amp; Hospital ICU</td>
+                <td className="py-2 pr-3"><StatusBadge label="SIMULATION + REGISTRY" tone="amber" /></td>
+                <td className="py-2 text-ops-muted">108/112 EMS CAD WebSocket &amp; verified hospital FHIR bed-check portal</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
       <Card>
         <h3 className="text-sm font-bold text-deep-navy flex items-center gap-2 mb-2.5">
           <ShieldCheck className="h-4 w-4 text-teal-700" />

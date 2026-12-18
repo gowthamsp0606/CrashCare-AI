@@ -18,7 +18,7 @@ export interface MapMarker {
   id: string;
   label: string;
   subtitle?: string;
-  kind: 'incident' | 'ambulance' | 'hospital';
+  kind: 'incident' | 'ambulance' | 'hospital' | 'police' | 'fuel';
   latitude: number | null | undefined;
   longitude: number | null | undefined;
   eligible?: boolean;
@@ -41,6 +41,15 @@ export interface MapRouteOverlay {
   tone?: 'ambulance' | 'hospital';
 }
 
+export interface WeatherOverlayInfo {
+  condition: string;
+  risk: string;
+  tempC: number | null;
+  precipitationMm: number | null;
+  visibilityM: number | null;
+  status: string;
+}
+
 interface TacticalCoordinateMapProps {
   markers: MapMarker[];
   routes?: MapRouteOverlay[];
@@ -50,6 +59,7 @@ interface TacticalCoordinateMapProps {
   showLayerControls?: boolean;
   selectedMarkerId?: string | null;
   onSelectMarker?: (marker: MapMarker) => void;
+  weatherOverlay?: WeatherOverlayInfo | null;
 }
 
 interface ClusterNode {
@@ -81,6 +91,7 @@ export function TacticalCoordinateMap({
   showLayerControls = false,
   selectedMarkerId = null,
   onSelectMarker,
+  weatherOverlay = null,
 }: TacticalCoordinateMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [viewportWidth, setViewportWidth] = useState(840);
@@ -96,6 +107,8 @@ export function TacticalCoordinateMap({
     incident: true,
     ambulance: true,
     hospital: true,
+    police: true,
+    fuel: false,
     routes: true,
   });
 
@@ -373,9 +386,9 @@ export function TacticalCoordinateMap({
 
         <div className="flex flex-wrap items-center gap-1.5">
           {showLayerControls && (
-            <div className="flex items-center gap-1 mr-1">
+            <div className="flex flex-wrap items-center gap-1 mr-1">
               <Layers className="h-3.5 w-3.5 text-ops-muted mr-0.5 hidden sm:inline" aria-hidden="true" />
-              {(['incident', 'ambulance', 'hospital', 'routes'] as const).map((key) => {
+              {(['incident', 'ambulance', 'hospital', 'police', 'fuel', 'routes'] as const).map((key) => {
                 const active = layers[key];
                 return (
                   <button
@@ -466,6 +479,28 @@ export function TacticalCoordinateMap({
         style={{ height }}
         className="relative rounded-xl border border-ops-border bg-ops-elevated overflow-hidden select-none"
       >
+        {/* Top-Left Weather Overlay Chip */}
+        {weatherOverlay && (
+          <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 rounded-xl border border-ops-border bg-ops-surface/90 px-2.5 py-1.5 text-[11px] font-semibold text-ops-text shadow-lg backdrop-blur-sm flex items-center gap-2">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                weatherOverlay.risk === 'HIGH'
+                  ? 'bg-red-500'
+                  : weatherOverlay.risk === 'ELEVATED'
+                    ? 'bg-amber-400'
+                    : 'bg-teal-400'
+              }`}
+            />
+            <span>
+              {weatherOverlay.tempC != null ? `${weatherOverlay.tempC.toFixed(1)}°C · ` : ''}
+              {weatherOverlay.condition}
+              {weatherOverlay.visibilityM != null ? ` · Vis ${(weatherOverlay.visibilityM / 1000).toFixed(1)}km` : ''}
+            </span>
+            <span className="rounded bg-ops-elevated px-1.5 py-0.5 text-[9px] font-bold uppercase text-ops-muted">
+              {weatherOverlay.status}
+            </span>
+          </div>
+        )}
         {/* Real OpenStreetMap Slippy Tile Layer */}
         <div className="cc-osm-tiles pointer-events-none absolute inset-0" aria-hidden="true">
           {osmTiles.map((t) =>
@@ -609,11 +644,22 @@ export function TacticalCoordinateMap({
                   ? marker.eligible === false
                     ? '#94A3B8'
                     : '#2563EB'
-                  : isSel || marker.eligible
-                    ? '#14B8A6'
-                    : '#94A3B8';
+                  : marker.kind === 'police'
+                    ? '#6366F1'
+                    : marker.kind === 'fuel'
+                      ? '#F59E0B'
+                      : isSel || marker.eligible
+                        ? '#14B8A6'
+                        : '#94A3B8';
 
-            const radius = marker.kind === 'incident' ? 8.5 : isSel || marker.eligible ? 7 : 5.5;
+            const radius =
+              marker.kind === 'incident'
+                ? 8.5
+                : marker.kind === 'police' || marker.kind === 'fuel'
+                  ? 5.5
+                  : isSel || marker.eligible
+                    ? 7
+                    : 5.5;
             const shortLabel = marker.label.length > 26 ? `${marker.label.slice(0, 26)}…` : marker.label;
             const pillW = Math.max(84, shortLabel.length * 6.1 + 14);
             const flipLeft = x + 12 + pillW > viewportWidth - 10;
@@ -700,10 +746,16 @@ export function TacticalCoordinateMap({
             <span className="h-2.5 w-2.5 rounded-full bg-blue-600" /> Eligible Ambulance
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-teal-500" /> Verified / Selected Hospital
+            <span className="h-2.5 w-2.5 rounded-full bg-teal-500" /> Verified Hospital
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-slate-400" /> Unverified OSM / Cluster
+            <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" /> Police
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Fuel
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-400" /> Unverified OSM
           </span>
         </div>
         {visibleRoutes.length > 0 && (

@@ -32,8 +32,9 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { AboutDataDrawer } from '@/components/ui/AboutDataDrawer';
 import { useCommandCentre } from '@/context/CommandCentreContext';
-import type { NavSection } from '@/types/crashcare';
+import type { DataMode, NavSection } from '@/types/crashcare';
 
 interface NavEntry {
   id: NavSection;
@@ -79,6 +80,8 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
     reviewerTokenPresent,
     theme,
     toggleTheme,
+    dataMode,
+    setDataMode,
     refreshGlobalState,
     toasts,
     dismissToast,
@@ -92,6 +95,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [clockText, setClockText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [aboutDataOpen, setAboutDataOpen] = useState(false);
 
   useEffect(() => {
     if (activeSection === 'ambulances' || activeSection === 'hospitals') {
@@ -279,9 +283,24 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-charcoal/70 font-medium">Data Mode</span>
-            <span className={`font-bold ${hasSimulationData ? 'text-amber-700' : 'text-[#168C83]'}`}>
-              {hasSimulationData ? 'SIMULATION PRESENT' : 'OPERATIONAL'}
+            <span className={`font-bold ${dataMode === 'LIVE-CONTEXT' ? 'text-[#168C83]' : dataMode === 'HYBRID' ? 'text-sky-400' : 'text-amber-700'}`}>
+              {dataMode}
             </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-ops-border/60 text-[10px]">
+            <a
+              href="/witness"
+              className="font-semibold text-[#168C83] hover:underline"
+            >
+              Mobile Witness Form ↗
+            </a>
+            <button
+              type="button"
+              onClick={() => setAboutDataOpen(true)}
+              className="font-semibold text-ops-muted hover:text-ops-text underline"
+            >
+              About Data
+            </button>
           </div>
         </div>
       )}
@@ -343,7 +362,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-30 bg-white border-b border-[#E2ECF2] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-30 bg-white border-b border-[#E2ECF2] px-4 sm:px-5 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0 shrink-0">
             {!presentationMode && (
               <button
@@ -368,7 +387,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           </div>
 
           {/* Global Incident Search */}
-          <div className="relative hidden xl:block w-64 xl:w-72 shrink">
+          <div className="relative hidden 2xl:block w-56 shrink">
             <Search
               aria-hidden="true"
               className="h-4 w-4 text-charcoal/50 absolute left-3 top-2.5 pointer-events-none"
@@ -414,7 +433,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           {/* Utility Strip */}
           <div className="flex items-center gap-2 shrink-0">
             <div
-              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+              className={`hidden 2xl:inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                 isHealthy
                   ? 'border-[#9CE0D9] bg-ops-teal-soft text-[#116962]'
                   : 'border-red-200 bg-red-50 text-red-700'
@@ -425,17 +444,45 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
               {isHealthy ? 'System Online' : 'Offline'}
             </div>
 
-            <span
-              className={`hidden xl:inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                hasSimulationData
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
-                  : 'border-[#DCEAF1] bg-[#F6F9FB] text-deep-navy'
-              }`}
+            {/* Unmistakable Global Data Mode Switch: SIMULATION | HYBRID | LIVE-CONTEXT */}
+            <div
+              role="group"
+              aria-label="Global data mode"
+              className="hidden lg:inline-flex items-center rounded-xl border border-ops-border bg-ops-elevated p-0.5 text-[10px] font-bold"
             >
-              {hasSimulationData ? 'Simulation + Real Geo' : 'Operational'}
-            </span>
+              {(['SIMULATION', 'HYBRID', 'LIVE-CONTEXT'] as DataMode[]).map((mode) => {
+                const active = dataMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setDataMode(mode)}
+                    className={`rounded-lg px-2 py-1 transition-colors whitespace-nowrap ${
+                      active
+                        ? mode === 'LIVE-CONTEXT'
+                          ? 'bg-[#168C83] text-white'
+                          : mode === 'HYBRID'
+                            ? 'bg-deep-navy text-white'
+                            : 'bg-amber-600 text-white'
+                        : 'text-ops-muted hover:text-ops-text'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-medium text-charcoal/75 px-1.5">
+            <button
+              type="button"
+              onClick={() => setAboutDataOpen(true)}
+              className="hidden lg:inline-flex items-center gap-1 rounded-xl border border-ops-border bg-ops-surface px-2.5 py-1.5 text-[11px] font-semibold text-ops-muted hover:text-ops-text whitespace-nowrap"
+              title="About external data sources, ODbL attribution & update cadence"
+            >
+              About Data
+            </button>
+
+            <div className="hidden 2xl:inline-flex items-center gap-1.5 text-[11px] font-medium text-charcoal/75 px-1.5">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{clockText || 'Live'}</span>
             </div>
@@ -580,6 +627,8 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
         </main>
       </div>
+
+      <AboutDataDrawer open={aboutDataOpen} onClose={() => setAboutDataOpen(false)} />
 
       {/* Toasts */}
       <div

@@ -130,6 +130,27 @@ class Settings(BaseModel):
     external_max_retries: int = Field(default=2)
     external_backoff_seconds: float = Field(default=0.8)
 
+    # Live Context Adapters (Open-Meteo keyless + optional TomTom/HERE Traffic + ABDM HFR + Ingest Security)
+    open_meteo_base_url: str = Field(default="https://api.open-meteo.com/v1/forecast")
+    open_meteo_timeout_seconds: float = Field(default=4.0)
+    open_meteo_cache_ttl_seconds: int = Field(default=600)
+    tomtom_api_key: str = Field(default="")
+    tomtom_base_url: str = Field(
+        default="https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json"
+    )
+    here_api_key: str = Field(default="")
+    here_traffic_url: str = Field(default="https://data.traffic.hereapi.com/v7/flow")
+    traffic_timeout_seconds: float = Field(default=4.0)
+    traffic_cache_ttl_seconds: int = Field(default=180)
+    overpass_poi_cache_ttl_seconds: int = Field(default=86400)
+    abdm_client_id: str = Field(default="")
+    abdm_client_secret: str = Field(default="")
+    abdm_sandbox_base_url: str = Field(default="https://dev.abdm.gov.in")
+    ingest_api_keys: List[str] = Field(default_factory=list)
+    ingest_require_key: bool = Field(default=False)
+    iot_hmac_secret: str = Field(default="")
+    default_data_mode: str = Field(default="HYBRID")
+
     # Real-Geography Region Configuration (Default: Salem, Tamil Nadu, India)
     default_region_name: str = Field(default="Salem, Tamil Nadu, India")
     default_center_latitude: float = Field(default=11.6643)
@@ -238,6 +259,30 @@ class Settings(BaseModel):
             data_gov_in_morth_resource_id=os.getenv("DATA_GOV_IN_MORTH_RESOURCE_ID", ""),
             external_max_retries=int(os.getenv("EXTERNAL_MAX_RETRIES", "2")),
             external_backoff_seconds=float(os.getenv("EXTERNAL_BACKOFF_SECONDS", "0.8")),
+            open_meteo_base_url=os.getenv(
+                "OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast"
+            ),
+            open_meteo_timeout_seconds=float(os.getenv("OPEN_METEO_TIMEOUT_SECONDS", "4.0")),
+            open_meteo_cache_ttl_seconds=int(os.getenv("OPEN_METEO_CACHE_TTL_SECONDS", "600")),
+            tomtom_api_key=os.getenv("TOMTOM_API_KEY", ""),
+            tomtom_base_url=os.getenv(
+                "TOMTOM_BASE_URL",
+                "https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json",
+            ),
+            here_api_key=os.getenv("HERE_API_KEY", ""),
+            here_traffic_url=os.getenv("HERE_TRAFFIC_URL", "https://data.traffic.hereapi.com/v7/flow"),
+            traffic_timeout_seconds=float(os.getenv("TRAFFIC_TIMEOUT_SECONDS", "4.0")),
+            traffic_cache_ttl_seconds=int(os.getenv("TRAFFIC_CACHE_TTL_SECONDS", "180")),
+            overpass_poi_cache_ttl_seconds=int(os.getenv("OVERPASS_POI_CACHE_TTL_SECONDS", "86400")),
+            abdm_client_id=os.getenv("ABDM_CLIENT_ID", ""),
+            abdm_client_secret=os.getenv("ABDM_CLIENT_SECRET", ""),
+            abdm_sandbox_base_url=os.getenv("ABDM_SANDBOX_BASE_URL", "https://dev.abdm.gov.in"),
+            ingest_api_keys=[
+                k.strip() for k in os.getenv("INGEST_API_KEYS", "").split(",") if k.strip()
+            ],
+            ingest_require_key=_parse_bool(os.getenv("INGEST_REQUIRE_KEY"), default=False),
+            iot_hmac_secret=os.getenv("IOT_HMAC_SECRET", ""),
+            default_data_mode=os.getenv("DEFAULT_DATA_MODE", "HYBRID"),
             default_region_name=os.getenv("DEFAULT_REGION_NAME", "Salem, Tamil Nadu, India"),
             default_center_latitude=float(os.getenv("DEFAULT_CENTER_LATITUDE", "11.6643")),
             default_center_longitude=float(os.getenv("DEFAULT_CENTER_LONGITUDE", "78.1460")),

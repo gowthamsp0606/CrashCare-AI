@@ -31,6 +31,7 @@ import { crashcareService } from '@/services/crashcareService';
 import type {
   AccidentStatisticsResponse,
   AmbulanceRead,
+  DataSourcesStatusResponse,
   DispatchRecommendationResponse,
   DispatchRecordRead,
   EvidencePublicRead,
@@ -39,15 +40,17 @@ import type {
   HospitalRead,
   HospitalRecommendationResponse,
   IncidentIntelligenceResponse,
+  IncidentLiveContextResponse,
   MappedFacilityRead,
   RegionPreset,
 } from '@/types/crashcare';
-import { formatCoords, formatRelativeAge, formatUtcTimestamp } from '@/utils/formatters';
+import { formatCoords, formatRelativeAge } from '@/utils/formatters';
 import { Card, ExpandableDetail, SectionHeader } from '@/components/ui/Card';
 import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
 import { EvidenceSourceChip, inferEpistemicKind } from '@/components/ui/EvidenceSourceChip';
 import { IncidentWorkflowStepper } from '@/components/ui/IncidentWorkflowStepper';
 import { MetricCardSkeleton } from '@/components/ui/Skeleton';
+import { SourceChip } from '@/components/ui/SourceChip';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBanner';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -68,6 +71,7 @@ export function OverviewView() {
     pushToast,
     refreshGlobalState,
     health,
+    dataMode,
     refreshNonce,
   } = useCommandCentre();
 
@@ -86,6 +90,9 @@ export function OverviewView() {
   const [activeRegionCode, setActiveRegionCode] = useState<string>('SALEM');
   const [refreshingExternal, setRefreshingExternal] = useState(false);
   const [resettingHero, setResettingHero] = useState(false);
+  const [liveContext, setLiveContext] = useState<IncidentLiveContextResponse | null>(null);
+  const [adapterStatuses, setAdapterStatuses] = useState<DataSourcesStatusResponse | null>(null);
+  const [refreshingAdapters, setRefreshingAdapters] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -214,6 +221,54 @@ export function OverviewView() {
     ? (activeIncHospRec.recommended_hospital ? 1 : 0) + activeIncHospRec.alternative_hospitals.length
     : 0;
 
+  const loadLiveContextForActive = useCallback(
+    async (incId: number | undefined, force = false) => {
+      if (dataMode === 'SIMULATION') {
+        setLiveContext(null);
+      } else if (incId) {
+        const ctx = await crashcareService.getIncidentLiveContext(incId, force).catch(() => null);
+        setLiveContext(ctx);
+      }
+      const dsStatus = await crashcareService.getDataSourcesStatus().catch(() => null);
+      if (dsStatus) setAdapterStatuses(dsStatus);
+    },
+    [dataMode]
+  );
+
+  useEffect(() => {
+    void loadLiveContextForActive(activeIncidentForStepper?.id, false);
+  }, [activeIncidentForStepper?.id, dataMode, refreshNonce, loadLiveContextForActive]);
+
+  // Pause auto-refresh when tab is hidden; refresh live context every 3 minutes cleanly
+  useEffect(() => {
+    if (dataMode === 'SIMULATION' || !activeIncidentForStepper?.id) return;
+    const id = activeIncidentForStepper.id;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        void loadLiveContextForActive(id, false);
+      }
+    }, 180000);
+    return () => clearInterval(timer);
+  }, [activeIncidentForStepper?.id, dataMode, loadLiveContextForActive]);
+
+  const handleRefreshAllAdapters = async () => {
+    setRefreshingAdapters(true);
+    try {
+      await crashcareService.refreshDataSources(
+        activeIncidentForStepper?.latitude ?? selectedRegion?.latitude ?? 11.6643,
+        activeIncidentForStepper?.longitude ?? selectedRegion?.longitude ?? 78.1460
+      );
+      await loadLiveContextForActive(activeIncidentForStepper?.id, false);
+      pushToast({
+        title: 'Live Context Refreshed',
+        message: 'Weather, Overpass road/POIs, Nominatim & adapter metrics updated.',
+        tone: 'success',
+      });
+    } finally {
+      setRefreshingAdapters(false);
+    }
+  };
+
   // Map markers & routes
   const mapMarkers = useMemo<MapMarker[]>(() => {
     const items: MapMarker[] = [];
@@ -272,8 +327,32 @@ export function OverviewView() {
         });
       }
     }
+    if (liveContext && dataMode !== 'SIMULATION') {
+      for (const p of liveContext.nearby_police) {
+        items.push({
+          id: `poi-${p.source_id}`,
+          label: p.name,
+          subtitle: `Police Station · ${p.distance_km} km (${p.source_id})`,
+          kind: 'police',
+          latitude: p.latitude,
+          longitude: p.longitude,
+          isSimulation: false,
+        });
+      }
+      for (const f of liveContext.nearby_fuel) {
+        items.push({
+          id: `poi-${f.source_id}`,
+          label: f.name,
+          subtitle: `Fuel Station · ${f.distance_km} km (${f.source_id})`,
+          kind: 'fuel',
+          latitude: f.latitude,
+          longitude: f.longitude,
+          isSimulation: false,
+        });
+      }
+    }
     return items;
-  }, [incidents, ambulances, hospitals, osmFacilities, activeIncidentForStepper, activeIncDispatchRec, activeIncHospRec]);
+  }, [incidents, ambulances, hospitals, osmFacilities, activeIncidentForStepper, activeIncDispatchRec, activeIncHospRec, liveContext, dataMode]);
 
   const mapRoutes = useMemo<MapRouteOverlay[]>(() => {
     const activeInc = activeIncidentForStepper;
@@ -486,8 +565,20 @@ export function OverviewView() {
             routes={mapRoutes}
             height={470}
             title={`Geographical Operations Map — ${selectedRegion?.name || 'Salem, Tamil Nadu'}`}
-            subtitle="OpenStreetMap tiles, clustered hospitals, registered units & OSRM road estimates (no live traffic)."
+            subtitle="OpenStreetMap tiles, clustered hospitals, nearby Police/Fuel POIs & OSRM road estimates (no live traffic)."
             showLayerControls
+            weatherOverlay={
+              liveContext && dataMode !== 'SIMULATION'
+                ? {
+                    condition: liveContext.weather.data.condition_label,
+                    risk: liveContext.weather.data.road_condition_risk,
+                    tempC: liveContext.weather.data.temperature_c,
+                    precipitationMm: liveContext.weather.data.precipitation_mm,
+                    visibilityM: liveContext.weather.data.visibility_m,
+                    status: liveContext.weather.status,
+                  }
+                : null
+            }
           />
         </div>
 
@@ -770,6 +861,225 @@ export function OverviewView() {
               </div>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* LIVE CONTEXT RAIL: Weather, Road Attributes, Traffic, Historical Area Risk & Adapter Health */}
+      {dataMode !== 'SIMULATION' && (
+        <div className="space-y-4">
+          {liveContext?.weather.data.severe_weather_alert && (
+            <div className="rounded-2xl border border-red-400/50 bg-red-50/90 dark:bg-red-500/15 px-4 py-3 flex items-center justify-between gap-3 text-xs text-red-900 dark:text-red-200">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                <span>
+                  <strong>Severe Weather Hazard Alert:</strong> {liveContext.weather.data.condition_label} ·{' '}
+                  {liveContext.weather.data.risk_factors.join(' · ')}
+                </span>
+              </div>
+              <SourceChip
+                source="Open-Meteo"
+                status={liveContext.weather.status}
+                ageSeconds={liveContext.weather.cache_age_seconds}
+                fetchedAt={liveContext.weather.fetched_at}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Incident Context Card */}
+            <Card className="lg:col-span-5 space-y-3 p-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 className="text-sm font-bold text-ops-text">Live Incident Context</h3>
+                  <p className="text-[11px] text-ops-muted">
+                    Situational corridor context — never modifies medical triage or matching
+                  </p>
+                </div>
+                {liveContext && (
+                  <StatusBadge
+                    label={`Context Risk: ${liveContext.context_risk.level}`}
+                    tone={
+                      liveContext.context_risk.level === 'HIGH'
+                        ? 'red'
+                        : liveContext.context_risk.level === 'ELEVATED'
+                          ? 'amber'
+                          : 'teal'
+                    }
+                  />
+                )}
+              </div>
+
+              {!liveContext ? (
+                <p className="text-xs text-ops-muted">Select an incident with coordinates to inspect live environmental context.</p>
+              ) : (
+                <div className="space-y-2.5 text-xs">
+                  <div className={`rounded-xl border border-ops-border p-2.5 space-y-1 ${liveContext.address.status === 'STALE' ? 'opacity-65' : ''}`}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-bold text-ops-text">Address (OSM Nominatim)</span>
+                      <SourceChip
+                        source={liveContext.address.source}
+                        status={liveContext.address.status}
+                        ageSeconds={liveContext.address.cache_age_seconds}
+                        fetchedAt={liveContext.address.fetched_at}
+                        method={liveContext.address.method}
+                        attribution={liveContext.address.attribution}
+                        attributionUrl={liveContext.address.attribution_url}
+                      />
+                    </div>
+                    <p className="text-ops-muted text-[11px]">{liveContext.address.data.display_name || 'Address lookup pending'}</p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className={`rounded-xl border border-ops-border p-2.5 space-y-1 ${liveContext.weather.status === 'STALE' ? 'opacity-65' : ''}`}>
+                      <div className="flex items-center justify-between gap-1 flex-wrap">
+                        <span className="font-bold text-ops-text">Weather</span>
+                        <SourceChip
+                          source="Open-Meteo"
+                          status={liveContext.weather.status}
+                          ageSeconds={liveContext.weather.cache_age_seconds}
+                          fetchedAt={liveContext.weather.fetched_at}
+                          method={liveContext.weather.method}
+                          attribution={liveContext.weather.attribution}
+                          attributionUrl={liveContext.weather.attribution_url}
+                        />
+                      </div>
+                      <p className="text-[11px] text-ops-muted">
+                        {liveContext.weather.data.condition_label} ·{' '}
+                        {liveContext.weather.data.temperature_c != null ? `${liveContext.weather.data.temperature_c.toFixed(1)}°C` : 'Temp N/A'} ·{' '}
+                        Wind {liveContext.weather.data.wind_speed_kmh ?? '?'} km/h
+                      </p>
+                      <p className="text-[10px] font-semibold text-ops-muted">
+                        Road Weather Risk: {liveContext.weather.data.road_condition_risk}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-ops-border p-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-1 flex-wrap">
+                        <span className="font-bold text-ops-text">Corridor &amp; Traffic</span>
+                        <SourceChip
+                          source="Traffic"
+                          status={liveContext.traffic.status}
+                          ageSeconds={liveContext.traffic.cache_age_seconds}
+                          fetchedAt={liveContext.traffic.fetched_at}
+                          method={liveContext.traffic.method}
+                          attribution={liveContext.traffic.attribution}
+                          attributionUrl={liveContext.traffic.attribution_url}
+                        />
+                      </div>
+                      <p className="text-[11px] text-ops-muted">
+                        Road: <strong className="text-ops-text">{liveContext.road_attributes.highway_class}</strong>
+                        {liveContext.road_attributes.maxspeed ? ` · ${liveContext.road_attributes.maxspeed} km/h` : ''}
+                        {liveContext.road_attributes.lit ? ` · lit=${liveContext.road_attributes.lit}` : ''}
+                      </p>
+                      <p className="text-[10px] text-ops-muted">
+                        Time: {liveContext.time_of_day.window.replace(/_/g, ' ')} ·{' '}
+                        {liveContext.traffic.data.configured
+                          ? `Congestion ${liveContext.traffic.data.congestion_level}`
+                          : 'Traffic unconfigured (plain OSRM ETA)'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {liveContext.context_risk.factors.map((f, i) => (
+                      <span
+                        key={i}
+                        className="rounded-md border border-ops-border bg-ops-elevated/60 px-2 py-0.5 text-[10px] text-ops-muted"
+                      >
+                        {f}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Card>
+
+            {/* Area Risk Card (Historical MoRTH 2022 + OSM Corridor Estimate) */}
+            <Card className="lg:col-span-3 space-y-2.5 p-4 flex flex-col justify-between">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-sm font-bold text-ops-text">Historical Area Risk</h3>
+                  {liveContext && (
+                    <SourceChip
+                      source="MoRTH 2022"
+                      status={liveContext.area_risk.status}
+                      attribution={liveContext.area_risk.attribution}
+                      attributionUrl={liveContext.area_risk.attribution_url}
+                      method={liveContext.area_risk.method}
+                    />
+                  )}
+                </div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+                  Historical / Estimated — Not Live Alerts
+                </p>
+                {liveContext ? (
+                  <>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-ops-text">
+                        {liveContext.area_risk.data.historical_risk_tier}
+                      </span>
+                      <span className="text-xs font-mono text-ops-muted">
+                        ({Math.round(liveContext.area_risk.data.historical_risk_score * 100)}/100 est.)
+                      </span>
+                    </div>
+                    <ul className="space-y-1 text-[11px] text-ops-muted list-disc pl-4">
+                      {liveContext.area_risk.data.factors.map((f, idx) => (
+                        <li key={idx}>{f}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-xs text-ops-muted">Area baseline loads when an incident with GPS is active.</p>
+                )}
+              </div>
+              <p className="text-[10px] text-ops-muted pt-2 border-t border-ops-border">
+                Combines MoRTH 2022 state severity with OSM road tags strictly as background context.
+              </p>
+            </Card>
+
+            {/* Live Data Sources Health Widget */}
+            <Card className="lg:col-span-4 space-y-2.5 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-ops-text">Data Sources Health</h3>
+                  <p className="text-[11px] text-ops-muted">Live circuit breakers &amp; cache TTL telemetry</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshAllAdapters()}
+                  disabled={refreshingAdapters}
+                  className="cc-btn-secondary py-1 px-2.5 text-[11px]"
+                >
+                  <RefreshCw className={`h-3 w-3 ${refreshingAdapters ? 'animate-spin' : ''}`} />
+                  Refresh All
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-[210px] overflow-y-auto pr-1">
+                {(adapterStatuses?.adapters || []).map((ad) => (
+                  <div
+                    key={ad.provider_name}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-ops-border bg-ops-elevated/40 px-2.5 py-1.5 text-[11px]"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-ops-text truncate">{ad.display_name}</p>
+                      <p className="text-[10px] text-ops-muted truncate">
+                        {ad.latency_ms != null ? `${ad.latency_ms.toFixed(0)}ms` : ad.circuit_state} ·{' '}
+                        {ad.rate_limit_state}
+                      </p>
+                    </div>
+                    <SourceChip
+                      source={ad.requires_key ? 'Key' : 'API'}
+                      status={ad.status}
+                      ageSeconds={ad.cache_age_seconds}
+                      fetchedAt={ad.last_success}
+                      attribution={ad.attribution}
+                      attributionUrl={ad.attribution_url}
+                    />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
         </div>
       )}
 

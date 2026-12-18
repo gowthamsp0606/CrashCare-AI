@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: ['class', '[data-theme="dark"]'],
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
@@ -15,6 +16,12 @@ module.exports = {
         'charcoal': '#36454F',
         'ops-teal': '#168C83',
         'ops-teal-soft': '#ECFDF8',
+        'ops-canvas': 'var(--ops-canvas)',
+        'ops-surface': 'var(--ops-surface)',
+        'ops-elevated': 'var(--ops-elevated)',
+        'ops-border': 'var(--ops-border)',
+        'ops-text': 'var(--ops-text)',
+        'ops-muted': 'var(--ops-muted)',
       },
       boxShadow: {
         'card': '0 1px 4px rgba(27, 58, 82, 0.04), 0 4px 16px -4px rgba(27, 58, 82, 0.05)',

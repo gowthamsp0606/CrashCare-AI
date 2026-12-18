@@ -21,11 +21,13 @@ import {
   LayoutDashboard,
   Menu,
   MonitorPlay,
+  Moon,
   RefreshCw,
   Search,
   Settings,
   ShieldCheck,
   Siren,
+  Sun,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -73,6 +75,8 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
     summary,
     incidents,
     reviewerTokenPresent,
+    theme,
+    toggleTheme,
     refreshGlobalState,
     toasts,
     dismissToast,
@@ -495,7 +499,7 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Presentation Mode Toggle */}
+            {/* Presentation / Story Mode Toggle */}
             <button
               type="button"
               onClick={() => setPresentationMode(!presentationMode)}
@@ -504,12 +508,23 @@ export function CommandShell({ children }: { children: React.ReactNode }) {
                   ? 'border-deep-navy bg-deep-navy text-white'
                   : 'border-[#DCEAF1] bg-white text-deep-navy hover:bg-light-powder'
               }`}
-              title="Toggle dedicated judge-ready Presentation Mode"
+              title="Toggle dedicated judge-ready Story / Presentation Mode"
             >
               <MonitorPlay className="h-3.5 w-3.5" />
               <span className="hidden md:inline">
-                {presentationMode ? 'Operational View' : 'Presentation'}
+                {presentationMode ? 'Ops View' : 'Story Mode'}
               </span>
+            </button>
+
+            {/* Dark / Light Theme Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="rounded-xl border border-[#DCEAF1] bg-white p-2 text-deep-navy hover:bg-light-powder"
+              title={`Switch to ${theme === 'dark' ? 'Light Clinical' : 'Dark Ops-Room'} theme`}
+              aria-label={`Switch to ${theme === 'dark' ? 'Light Clinical' : 'Dark Ops-Room'} theme`}
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
             </button>
 
             {/* User / Settings Access */}

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Ambulance,
+  ArrowLeft,
   ArrowRight,
   Building2,
   ClipboardCheck,
@@ -13,6 +14,8 @@ import {
   Layers,
   MapPin,
   Minimize2,
+  Pause,
+  Play,
   Printer,
   RefreshCw,
 } from 'lucide-react';
@@ -58,6 +61,61 @@ export function PresentationWorkspace() {
   const [fleet, setFleet] = useState<AmbulanceRead[]>([]);
   const [events, setEvents] = useState<EvidencePublicRead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [storyStep, setStoryStep] = useState<number>(0);
+  const [storyPlaying, setStoryPlaying] = useState<boolean>(false);
+
+  const STORY_CHAPTERS = useMemo(
+    () => [
+      {
+        title: '1. Multi-Source Detection & Fusion',
+        caption: 'IoT collision telemetry + witness observations correlated cleanly without premature merge; epistemic chips preserve raw truth.',
+      },
+      {
+        title: '2. Non-Diagnostic Injury Intelligence',
+        caption: 'Flags possible head trauma for urgent clinician review while separating AI-inferred hypotheses from confirmed vitals (UNKNOWN stays UNKNOWN).',
+      },
+      {
+        title: '3. Capability-First Ambulance Dispatch',
+        caption: 'Selects ALS unit TN-30-SIM-ALS over a closer BLS unit because airway & monitor equipment outrank raw proximity.',
+      },
+      {
+        title: '4. Verified Hospital Readiness & OSRM',
+        caption: 'Matches a hospital only after checking verified CT/Neurosurgery/ICU capability and fresh readiness TTL, never inferring from OSM names.',
+      },
+      {
+        title: '5. SBAR Emergency Handover Packet',
+        caption: 'Dispatcher-approved destination alert + structured SBAR summary generated with full human audit provenance.',
+      },
+    ],
+    []
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setStoryStep((s) => Math.min(4, s + 1));
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setStoryStep((s) => Math.max(0, s - 1));
+      } else if (e.key === 'Escape') {
+        setPresentationMode(false);
+      } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
+        setStoryStep(Number(e.key) - 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setPresentationMode]);
+
+  useEffect(() => {
+    if (!storyPlaying) return;
+    const t = setInterval(() => {
+      setStoryStep((s) => (s >= 4 ? 0 : s + 1));
+    }, 6500);
+    return () => clearInterval(t);
+  }, [storyPlaying]);
 
   const selectedIncident = incidents.find((i) => i.id === selectedIncidentId) || incidents[0] || null;
 
@@ -243,6 +301,69 @@ export function PresentationWorkspace() {
 
   return (
     <div className="space-y-6">
+      {/* Interactive Keyboard Story Mode Navigator */}
+      <Card className="p-4 border-l-4 border-l-[#168C83] space-y-3 no-print">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#168C83]">
+              3-Minute Judge Story Walkthrough · Step {storyStep + 1} of 5
+            </p>
+            <h2 className="text-base font-bold text-ops-text mt-0.5">{STORY_CHAPTERS[storyStep].title}</h2>
+            <p className="text-xs text-ops-muted mt-0.5">{STORY_CHAPTERS[storyStep].caption}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setStoryStep((s) => Math.max(0, s - 1))}
+              disabled={storyStep === 0}
+              className="cc-btn-secondary py-1.5 px-2.5 text-xs"
+              aria-label="Previous story step"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoryPlaying((p) => !p)}
+              className="cc-btn-teal py-1.5 px-3 text-xs"
+            >
+              {storyPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+              {storyPlaying ? 'Pause' : 'Auto-Play'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStoryStep((s) => Math.min(4, s + 1))}
+              disabled={storyStep === 4}
+              className="cc-btn-secondary py-1.5 px-2.5 text-xs"
+              aria-label="Next story step"
+            >
+              Next <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {STORY_CHAPTERS.map((ch, idx) => (
+            <button
+              key={ch.title}
+              type="button"
+              onClick={() => setStoryStep(idx)}
+              className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                storyStep === idx
+                  ? 'border-[#168C83] bg-ops-elevated text-ops-text'
+                  : 'border-ops-border bg-ops-surface text-ops-muted hover:text-ops-text'
+              }`}
+            >
+              <span className="truncate block">{ch.title}</span>
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-ops-muted">
+          Keyboard shortcuts: <kbd className="rounded border border-ops-border px-1">←</kbd>{' '}
+          <kbd className="rounded border border-ops-border px-1">→</kbd> step ·{' '}
+          <kbd className="rounded border border-ops-border px-1">1</kbd>-<kbd className="rounded border border-ops-border px-1">5</kbd> jump ·{' '}
+          <kbd className="rounded border border-ops-border px-1">Esc</kbd> return to Ops View
+        </p>
+      </Card>
+
       {/* Executive Presentation Hero */}
       <Card className="border-powder-blue bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

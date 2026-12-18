@@ -37,6 +37,8 @@ interface CommandCentreContextValue {
   apiBaseUrl: string;
   reviewerTokenPresent: boolean;
   updateReviewerToken: (token: string) => void;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
   refreshGlobalState: () => Promise<void>;
   refreshNonce: number;
   toasts: ToastItem[];
@@ -58,7 +60,35 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
   const [incidents, setIncidents] = useState<IncidentRead[]>([]);
   const [apiBaseUrl, setApiBaseUrlState] = useState<string>(getApiBaseUrl());
   const [reviewerTokenPresent, setReviewerTokenPresent] = useState<boolean>(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [refreshNonce, setRefreshNonce] = useState<number>(0);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('crashcare.theme');
+      const initial: 'dark' | 'light' = saved === 'light' ? 'light' : 'dark';
+      setTheme(initial);
+      document.documentElement.dataset.theme = initial;
+      document.documentElement.classList.toggle('dark', initial === 'dark');
+    } catch {
+      document.documentElement.dataset.theme = 'dark';
+      document.documentElement.classList.add('dark');
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: 'dark' | 'light' = prev === 'dark' ? 'light' : 'dark';
+      try {
+        localStorage.setItem('crashcare.theme', next);
+      } catch {
+        // Ignore storage errors in private browsing
+      }
+      document.documentElement.dataset.theme = next;
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      return next;
+    });
+  }, []);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const openIncidentWorkspace = useCallback(
@@ -140,6 +170,8 @@ export function CommandCentreProvider({ children }: { children: React.ReactNode 
         apiBaseUrl,
         reviewerTokenPresent,
         updateReviewerToken,
+        theme,
+        toggleTheme,
         refreshGlobalState,
         refreshNonce,
         toasts,

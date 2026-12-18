@@ -12,6 +12,7 @@ interface MetricCardProps {
   tone?: 'navy' | 'red' | 'amber' | 'green' | 'teal' | 'blue';
   badge?: string;
   sourceLabel?: string;
+  onClick?: () => void;
 }
 
 const ICON_BG: Record<NonNullable<MetricCardProps['tone']>, string> = {
@@ -31,6 +32,7 @@ export function MetricCard({
   tone = 'navy',
   badge,
   sourceLabel,
+  onClick,
 }: MetricCardProps) {
   const [displayNum, setDisplayNum] = useState<number | null>(
     typeof value === 'number' ? value : null
@@ -63,7 +65,20 @@ export function MetricCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22 }}
-      className="cc-card p-4 sm:p-5 flex items-start justify-between gap-3"
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`${onClick ? 'cc-card-interactive cursor-pointer' : 'cc-card'} p-4 sm:p-5 flex items-start justify-between gap-3`}
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5 flex-wrap">

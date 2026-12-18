@@ -7,6 +7,8 @@ import {
   Ambulance,
   ArrowRight,
   Building2,
+  CheckCircle2,
+  Clock,
   FlaskConical,
   Globe,
   HeartPulse,
@@ -40,9 +42,12 @@ import type {
   MappedFacilityRead,
   RegionPreset,
 } from '@/types/crashcare';
-import { formatCoords, formatRelativeAge } from '@/utils/formatters';
+import { formatCoords, formatRelativeAge, formatUtcTimestamp } from '@/utils/formatters';
 import { Card, ExpandableDetail, SectionHeader } from '@/components/ui/Card';
+import { ConfidenceMeter } from '@/components/ui/ConfidenceMeter';
+import { EvidenceSourceChip, inferEpistemicKind } from '@/components/ui/EvidenceSourceChip';
 import { IncidentWorkflowStepper } from '@/components/ui/IncidentWorkflowStepper';
+import { MetricCardSkeleton } from '@/components/ui/Skeleton';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/StateBanner';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -179,15 +184,27 @@ export function OverviewView() {
     : undefined;
 
   const activeIncidentsCount = incidents.length;
-  const incidentsRequiringReviewCount = incidents.filter((inc) => {
+  const unverifiedEvidenceCount = events.filter((e) =>
+    ['UNVERIFIED', 'PENDING_REVIEW', 'CONFLICTING'].includes(e.processing_status)
+  ).length;
+  const pendingProposalCount = (replay?.proposals || []).filter(
+    (p) =>
+      ['PENDING', 'MANUAL_REVIEW', 'PROPOSED'].includes(p.approval_status) &&
+      p.classification !== 'KEEP_SEPARATE'
+  ).length;
+  const incidentsNeedingIncReview = incidents.filter((inc) => {
     const incEv = events.filter((e) => e.linked_incident_id === inc.id);
-    const hasUnverifiedEv = incEv.some(
-      (e) => e.processing_status === 'UNVERIFIED' || e.processing_status === 'PENDING_REVIEW' || e.processing_status === 'CONFLICTING'
+    const hasUnverifiedEv = incEv.some((e) =>
+      ['UNVERIFIED', 'PENDING_REVIEW', 'CONFLICTING'].includes(e.processing_status)
     );
     const intel = intelMap[inc.id];
     const clinicalPending = intel && intel.clinical_review_status !== 'CLINICAL_REVIEW_RECORDED';
     return inc.status === 'OPEN' || inc.status === 'UNVERIFIED' || hasUnverifiedEv || Boolean(clinicalPending);
   }).length;
+  const totalReviewQueueCount = Math.max(
+    incidentsNeedingIncReview,
+    unverifiedEvidenceCount > 0 || pendingProposalCount > 0 ? Math.max(incidentsNeedingIncReview, pendingProposalCount) : 0
+  );
 
   const availableAmbulances = ambulances.filter((a) => a.availability === 'AVAILABLE').length;
   const eligibleAmbulancesCount = activeIncDispatchRec
@@ -316,7 +333,17 @@ export function OverviewView() {
   }, [events]);
 
   if (loading && !summary && incidents.length === 0) {
-    return <LoadingState message="Connecting to CrashCare AI Command Centre..." />;
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+          <MetricCardSkeleton />
+        </div>
+        <LoadingState message="Connecting to CrashCare AI Command Centre..." />
+      </div>
+    );
   }
 
   if (error) {
@@ -400,7 +427,7 @@ export function OverviewView() {
         }
       />
 
-      {/* Compact Operational Summary (4 Metrics Max) */}
+      {/* Compact Operational Summary (4 Clickable KPIs) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <MetricCard
           title="Active Incidents"
@@ -410,15 +437,17 @@ export function OverviewView() {
           } operational`}
           icon={AlertTriangle}
           tone={activeIncidentsCount > 0 ? 'red' : 'navy'}
-          sourceLabel="SQLite Registry"
+          sourceLabel="SQLite Registry · Click to filter"
+          onClick={() => setActiveSection('incidents')}
         />
         <MetricCard
-          title="Incidents Requiring Review"
-          value={incidentsRequiringReviewCount}
-          subtitle={`${events.filter((e) => e.processing_status === 'UNVERIFIED').length} unverified evidence item(s)`}
+          title="Queue Requiring Review"
+          value={unverifiedEvidenceCount + pendingProposalCount > 0 ? unverifiedEvidenceCount + pendingProposalCount : totalReviewQueueCount}
+          subtitle={`${unverifiedEvidenceCount} unverified evidence · ${pendingProposalCount} fusion proposal(s)`}
           icon={ShieldAlert}
-          tone="amber"
-          sourceLabel="Human Verification Gate"
+          tone={unverifiedEvidenceCount + pendingProposalCount > 0 ? 'amber' : 'teal'}
+          sourceLabel="Human Gate · Click to triage"
+          onClick={() => setActiveSection('evidence')}
         />
         <MetricCard
           title="Eligible Ambulances"
@@ -429,9 +458,10 @@ export function OverviewView() {
               : `${ambulances.length} registered fleet units`
           }
           icon={Ambulance}
-          tone="blue"
-          badge="SIMULATION"
-          sourceLabel="Capability Matching"
+          tone={eligibleAmbulancesCount > 0 ? 'blue' : 'red'}
+          badge={activeIncDispatchRec?.recommended_ambulance?.vehicle_registration || 'SIMULATION'}
+          sourceLabel="Capability-First · Inspect"
+          onClick={() => setActiveSection('ambulances')}
         />
         <MetricCard
           title="Suitable Hospitals"
@@ -442,123 +472,196 @@ export function OverviewView() {
               : `${hospitals.length} verified · ${osmFacilities.length} OSM mapped`
           }
           icon={Building2}
-          tone="teal"
-          sourceLabel="OSM + Clinical Registry"
+          tone={matchedHospitalsCount > 0 ? 'teal' : 'red'}
+          sourceLabel="Verified Readiness · Inspect"
+          onClick={() => setActiveSection('hospitals')}
         />
       </div>
 
-      {/* Main 2-Column Command View: Clustered Map (Left) + Active Incident Feed (Right) */}
+      {/* Main 2-Column Command View: Hero OSM Map (Left 58%) + Active Incident Decision Card (Right 42%) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-7">
           <TacticalCoordinateMap
             markers={mapMarkers}
             routes={mapRoutes}
-            height={420}
+            height={470}
             title={`Geographical Operations Map — ${selectedRegion?.name || 'Salem, Tamil Nadu'}`}
-            subtitle="Clustered facilities, registered simulation fleet, incident coordinates & OSRM route overlays."
+            subtitle="OpenStreetMap tiles, clustered hospitals, registered units & OSRM road estimates (no live traffic)."
             showLayerControls
           />
         </div>
 
-        <Card className="xl:col-span-5">
-          <div className="flex items-center justify-between mb-3.5">
-            <div>
-              <h2 className="text-base font-bold text-deep-navy">Active Incident Feed</h2>
-              <p className="text-xs text-charcoal/70">Select an incident to coordinate response or open full workspace</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveSection('incidents')}
-              className="text-xs font-semibold text-[#168C83] hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              All Incidents <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          {incidents.length === 0 ? (
-            <EmptyState
-              title="No Incidents Active"
-              description="Ingest an event or launch a scenario from Simulation Lab to begin."
-            />
-          ) : (
-            <div className="space-y-2.5 max-h-[410px] overflow-y-auto pr-1">
-              {incidents.slice(0, 8).map((inc) => {
-                const incEvents = events.filter((e) => e.linked_incident_id === inc.id);
-                const verifiedCount = incEvents.filter((e) => e.processing_status === 'VERIFIED').length;
-                const intel = intelMap[inc.id];
-                const topConcern = intel?.injury_concerns?.[0]?.category;
-                const hRec = hospitalRecs.find((r) => r.incident_id === inc.id);
-                const isSelected = activeIncidentForStepper?.id === inc.id;
-                const stageText = hRec?.hospital_response_status === 'ARRIVAL_CONFIRMED'
-                  ? 'Handover Confirmed'
-                  : hRec?.status === 'DESTINATION_SELECTED'
-                    ? 'Hospital Selected'
-                    : hRec?.status === 'NO_SUITABLE_HOSPITAL'
-                      ? 'Hospital Escalation'
-                      : intel?.clinical_review_status === 'CLINICAL_REVIEW_RECORDED'
-                        ? 'Clinical Reviewed'
-                        : 'Evidence Triage';
-
-                return (
-                  <div
-                    key={inc.id}
-                    className={`rounded-xl border p-3.5 transition-all ${
-                      isSelected
-                        ? 'border-powder-blue bg-light-powder/45'
-                        : 'border-[#E2ECF2] bg-[#FAFDFE] hover:bg-light-powder/25'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm font-bold text-deep-navy">Incident #{inc.id}</span>
-                        <StatusBadge label={inc.priority} />
-                        <StatusBadge label={stageText} tone={hRec?.status === 'NO_SUITABLE_HOSPITAL' ? 'amber' : 'navy'} />
-                        {inc.simulation_mode && <StatusBadge label="SIMULATION" tone="amber" />}
-                      </div>
-                      <span className="text-[11px] text-charcoal/65 shrink-0">
-                        {formatRelativeAge(inc.updated_at)}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-charcoal/80">
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <MapPin className="h-3.5 w-3.5 text-[#168C83]" aria-hidden="true" />
-                        {formatCoords(inc.latitude, inc.longitude)}
-                      </span>
-                      <span>
-                        Evidence: <strong>{verifiedCount}/{incEvents.length}</strong> verified
-                      </span>
-                    </div>
-
-                    {topConcern && (
-                      <p className="mt-1.5 text-xs font-medium text-deep-navy inline-flex items-center gap-1">
-                        <HeartPulse className="h-3.5 w-3.5 text-red-700 shrink-0" aria-hidden="true" />
-                        {topConcern.replace(/_/g, ' ')} (requires clinical review)
-                      </p>
-                    )}
-
-                    <div className="mt-3 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedIncidentId(inc.id)}
-                        className="text-xs font-semibold text-charcoal/80 hover:text-deep-navy px-2 py-1 rounded-lg hover:bg-white"
-                      >
-                        {isSelected ? 'Focused on Map' : 'Focus Map'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openIncidentWorkspace(inc.id, 'overview')}
-                        className="cc-btn-secondary py-1 px-3 text-xs"
-                      >
-                        View Details <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+        <div className="xl:col-span-5 space-y-4">
+          {/* Active Incident Decision + Next Best Action */}
+          {activeIncidentForStepper ? (
+            <Card className="space-y-3.5 border-l-4 border-l-[#168C83]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-ops-muted">
+                      Focused Incident
+                    </span>
+                    <StatusBadge label={activeIncidentForStepper.priority} />
+                    {activeIncidentForStepper.simulation_mode && <StatusBadge label="SIMULATION" tone="amber" />}
                   </div>
-                );
-              })}
+                  <h2 className="text-lg font-bold text-ops-text mt-1">
+                    Incident #{activeIncidentForStepper.id} · {activeIncidentForStepper.incident_type.replace(/_/g, ' ')}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openIncidentWorkspace(activeIncidentForStepper.id, 'overview')}
+                  className="cc-btn-secondary py-1 px-2.5 text-xs shrink-0"
+                >
+                  Open <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {activeIncIntel?.injury_concerns?.[0] && (
+                <div className="rounded-xl border border-ops-border bg-ops-elevated/60 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-ops-text flex items-center gap-1.5">
+                      <HeartPulse className="h-3.5 w-3.5 text-red-500" />
+                      {String(activeIncIntel.injury_concerns[0].category || 'UNKNOWN_INJURY').replace(/_/g, ' ')}
+                    </span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-300">
+                      Non-Diagnostic · Clinician Review
+                    </span>
+                  </div>
+                  <ConfidenceMeter
+                    compact
+                    value={activeIncIntel.injury_concerns[0].confidence ?? 0.72}
+                    uncertain={activeIncIntel.clinical_review_status !== 'CLINICAL_REVIEW_RECORDED'}
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl border border-ops-border p-2.5 bg-ops-surface">
+                  <p className="text-[10px] font-bold uppercase text-ops-muted">Selected Ambulance</p>
+                  <p className="font-bold text-ops-text mt-0.5 truncate">
+                    {activeIncDispatchRec?.recommended_ambulance?.vehicle_registration ||
+                      activeIncDispatchRec?.status ||
+                      'Not Evaluated'}
+                  </p>
+                  <p className="text-[11px] text-ops-muted truncate">
+                    {activeIncDispatchRec?.recommended_ambulance
+                      ? `${activeIncDispatchRec.recommended_ambulance.category} · ${
+                          activeIncDispatchRec.recommended_ambulance.estimated_travel_time_min?.toFixed(1) ?? '?'
+                        } min OSRM`
+                      : 'Capability gate check required'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-ops-border p-2.5 bg-ops-surface">
+                  <p className="text-[10px] font-bold uppercase text-ops-muted">Destination Hospital</p>
+                  <p className="font-bold text-ops-text mt-0.5 truncate">
+                    {activeIncHospRec?.recommended_hospital?.name ||
+                      activeIncHospRec?.status ||
+                      'Not Evaluated'}
+                  </p>
+                  <p className="text-[11px] text-ops-muted truncate">
+                    {activeIncHospRec?.recommended_hospital
+                      ? `${activeIncHospRec.recommended_hospital.estimated_travel_time_min?.toFixed(1) ?? '?'} min · ${
+                          activeIncHospRec.hospital_response_status
+                        }`
+                      : 'Verified readiness check required'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Next Best Action Bar */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-ops-border">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-ops-muted mr-auto">
+                  Next Best Action
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection(pendingProposalCount > 0 ? 'evidence' : 'handover')}
+                  className="cc-btn-teal py-1.5 px-3 text-xs"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {pendingProposalCount > 0 ? `Review ${pendingProposalCount} Proposal(s)` : 'Inspect Handover Packet'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('hospitals')}
+                  className="cc-btn-secondary py-1.5 px-3 text-xs"
+                >
+                  Hospital Match
+                </button>
+              </div>
+            </Card>
+          ) : null}
+
+          <Card>
+            <div className="flex items-center justify-between mb-2.5">
+              <h2 className="text-sm font-bold text-ops-text">Incident Switcher ({incidents.length})</h2>
+              <button
+                type="button"
+                onClick={() => setActiveSection('incidents')}
+                className="text-xs font-semibold text-[#168C83] hover:underline inline-flex items-center gap-1"
+              >
+                All <ArrowRight className="h-3.5 w-3.5" />
+              </button>
             </div>
-          )}
-        </Card>
+            {incidents.length === 0 ? (
+              <EmptyState
+                title="No Incidents Active"
+                description="Click Reset Hero Demo above or open Simulation Lab to begin."
+              />
+            ) : (
+              <div className="space-y-2 max-h-[210px] overflow-y-auto pr-1">
+                {incidents.slice(0, 8).map((inc) => {
+                  const incEvents = events.filter((e) => e.linked_incident_id === inc.id);
+                  const verifiedCount = incEvents.filter((e) => e.processing_status === 'VERIFIED').length;
+                  const hRec = hospitalRecs.find((r) => r.incident_id === inc.id);
+                  const isSelected = activeIncidentForStepper?.id === inc.id;
+                  const stageText =
+                    hRec?.hospital_response_status === 'ARRIVAL_CONFIRMED'
+                      ? 'Handover Confirmed'
+                      : hRec?.status === 'DESTINATION_SELECTED'
+                        ? 'Hospital Selected'
+                        : hRec?.status === 'NO_SUITABLE_HOSPITAL'
+                          ? 'Hospital Escalation'
+                          : 'Active Triage';
+
+                  return (
+                    <button
+                      key={inc.id}
+                      type="button"
+                      onClick={() => setSelectedIncidentId(inc.id)}
+                      className={`w-full text-left rounded-xl border p-2.5 transition-all ${
+                        isSelected
+                          ? 'border-[#168C83] bg-ops-elevated'
+                          : 'border-ops-border bg-ops-surface hover:bg-ops-elevated/60'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-ops-text">Incident #{inc.id}</span>
+                          <StatusBadge label={inc.priority} />
+                          <StatusBadge label={stageText} tone={hRec?.status === 'NO_SUITABLE_HOSPITAL' ? 'red' : 'teal'} />
+                        </div>
+                        <span className="text-[11px] text-ops-muted shrink-0">
+                          {formatRelativeAge(inc.updated_at)}
+                        </span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-[11px] text-ops-muted">
+                        <span className="font-mono inline-flex items-center gap-1">
+                          <MapPin className="h-3 w-3 text-[#168C83]" />
+                          {formatCoords(inc.latitude, inc.longitude)}
+                        </span>
+                        <span>
+                          {verifiedCount}/{incEvents.length} verified
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
 
       {/* Horizontal 6-Stage Response Timeline */}
@@ -576,6 +679,90 @@ export function OverviewView() {
             preAlertStatus: activeIncHospRec?.hospital_response_status,
           }}
         />
+      )}
+
+      {/* Epistemic Evidence Trust Strip + Impact Timestamps */}
+      {activeIncidentForStepper && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <Card className="lg:col-span-7 space-y-2.5 p-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ops-muted">
+                Evidence Trust &amp; Epistemic Boundaries (Incident #{activeIncidentForStepper.id})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveSection('evidence')}
+                className="text-xs font-semibold text-[#168C83] hover:underline"
+              >
+                Inspect Evidence →
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {activeIncEvents.length === 0 ? (
+                <EvidenceSourceChip kind="AI-Inferred" label="Awaiting linked evidence" />
+              ) : (
+                activeIncEvents.map((ev) => (
+                  <EvidenceSourceChip
+                    key={ev.evidence_id}
+                    kind={inferEpistemicKind(ev.source_type, ev.processing_status)}
+                    sourceType={ev.source_type}
+                    label={`${ev.source_type} · ${inferEpistemicKind(ev.source_type, ev.processing_status)}`}
+                  />
+                ))
+              )}
+            </div>
+            {activeIncIntel && activeIncIntel.missing_information.length > 0 && (
+              <div className="pt-2 border-t border-ops-border flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-bold text-amber-600 dark:text-amber-300">What we don&apos;t know yet:</span>
+                {activeIncIntel.missing_information.slice(0, 4).map((m) => (
+                  <span
+                    key={m}
+                    className="rounded-md border border-amber-300/60 bg-amber-50/70 px-2 py-0.5 text-amber-900"
+                  >
+                    UNKNOWN: {m}
+                  </span>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <Card className="lg:col-span-5 space-y-2 p-4">
+            <div className="flex items-center gap-1.5">
+              <Clock className="h-3.5 w-3.5 text-[#168C83]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ops-muted">
+                Coordination Milestone Timestamps
+              </h3>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">
+                <p className="text-ops-muted font-semibold">Detected</p>
+                <p className="font-bold text-ops-text mt-0.5 truncate">
+                  {activeIncEvents[0]
+                    ? formatUtcTimestamp(activeIncEvents[0].event_timestamp || activeIncEvents[0].received_timestamp).slice(11, 19)
+                    : '—'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">
+                <p className="text-ops-muted font-semibold">Fused</p>
+                <p className="font-bold text-ops-text mt-0.5 truncate">
+                  {formatUtcTimestamp(activeIncidentForStepper.created_at).slice(11, 19)}
+                </p>
+              </div>
+              <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">
+                <p className="text-ops-muted font-semibold">Unit Match</p>
+                <p className="font-bold text-ops-text mt-0.5 truncate">
+                  {activeIncDispatchRec?.recommended_ambulance ? 'Matched ✓' : 'Pending'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-ops-border bg-ops-elevated/40 p-2">
+                <p className="text-ops-muted font-semibold">Hospital Alert</p>
+                <p className="font-bold text-ops-text mt-0.5 truncate">
+                  {activeIncHospRec?.hospital_response_status || 'Pending'}
+                </p>
+              </div>
+            </div>
+          </Card>
+        </div>
       )}
 
       {/* Bottom Operational Insights & Historical Context */}
@@ -616,38 +803,32 @@ export function OverviewView() {
           </p>
         </Card>
 
-        {/* MoRTH Historical Trends */}
+        {/* Collapsible MoRTH 2022 Historical Context */}
         <Card className="lg:col-span-5">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-deep-navy">Historical Accident Baseline</h3>
-                <StatusBadge label="MoRTH 2022" tone="slate" />
-              </div>
-              <p className="text-xs text-charcoal/70 mt-0.5">Official road crash statistics (not live crash alerts)</p>
-            </div>
-          </div>
           {morthStats && morthStats.records.length > 0 ? (
-            <>
-              <div className="h-44 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={morthStats.records.filter((r) => r.state_ut !== 'All India')}
-                    margin={{ top: 6, right: 8, left: -10, bottom: 0 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF2" />
-                    <XAxis dataKey="state_ut" tick={{ fill: '#36454F', fontSize: 11 }} />
-                    <YAxis tick={{ fill: '#36454F', fontSize: 11 }} />
-                    <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#B0D4E3', fontSize: 12 }} />
-                    <Bar dataKey="total_accidents" fill="#1B3A52" radius={[5, 5, 0, 0]} name="Total Accidents" />
-                    <Bar dataKey="persons_killed" fill="#168C83" radius={[5, 5, 0, 0]} name="Fatalities" />
-                  </BarChart>
-                </ResponsiveContainer>
+            <ExpandableDetail
+              title="Historical Accident Baseline · MoRTH 2022 (Official Dataset)"
+              subtitle={`${morthStats.records.length} official rows — not live alerts`}
+            >
+              <div className="space-y-2.5 pt-2">
+                <div className="h-44 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={morthStats.records.filter((r) => r.state_ut !== 'All India')}
+                      margin={{ top: 6, right: 8, left: -10, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#24344f" strokeOpacity={0.25} />
+                      <XAxis dataKey="state_ut" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                      <YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                      <Tooltip contentStyle={{ borderRadius: '10px', borderColor: '#24344f', backgroundColor: '#111B2E', color: '#F1F5F9', fontSize: 12 }} />
+                      <Bar dataKey="total_accidents" fill="#3B82F6" radius={[5, 5, 0, 0]} name="Total Accidents" />
+                      <Bar dataKey="persons_killed" fill="#14B8A6" radius={[5, 5, 0, 0]} name="Fatalities" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+                <p className="text-xs text-ops-muted">{morthStats.disclaimer}</p>
               </div>
-              <ExpandableDetail title="Source attribution" className="mt-2.5">
-                <p className="text-xs text-charcoal/80">{morthStats.disclaimer}</p>
-              </ExpandableDetail>
-            </>
+            </ExpandableDetail>
           ) : (
             <EmptyState
               title="Historical Statistics Not Loaded"

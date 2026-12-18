@@ -9,6 +9,7 @@ export type NavSection =
   | 'simulation'
   | 'analytics'
   | 'audit'
+  | 'responsible-ai'
   | 'settings';
 
 export type IncidentWorkspaceTab =

@@ -1,46 +1,46 @@
-# CrashCare AI — Hackathon Pitch Outline (9 Slides · 3-Minute Story)
+# CrashCare AI — Hackathon Pitch Outline (Novelty First, Then Solution)
 
-> **Positioning**: *Not just crash detection — an injury-aware, capability-first emergency dispatch & trauma-coordination intelligence platform with strict human-in-the-loop safety.*
+> **Structure Note**: Follows hackathon track format `04 Pitch deck: Novelty first, then the solution` — opening immediately with what makes CrashCare AI fundamentally different before walking through architecture, validation, and rollout.
 
 ---
 
-## Slide 1 — Title & 1-Line Pitch
-- **CrashCare AI**: Injury-Aware Emergency Response & Trauma Coordination.
-- Fuses CCTV AI, IoT crash sensors, and witness accounts into an audited emergency handover — choosing the right ambulance and clinically capable hospital, not just the closest one.
+## Slide 1 — The Novelty Hook (What Existing Systems Get Wrong)
+- **Nearest-first EMS dispatch is dangerous**: Sending the closest Basic Life Support (BLS) unit or general clinic to a head-trauma victim forces fatal secondary transfers when airway gear, CT, or Neuro ICU are missing.
+- **Unchecked crash AI is unsafe**: Black-box crash apps treat object overlap or high G-force as a confirmed emergency and hallucinate clinical severity.
+- **CrashCare AI's Core Innovation**: **Epistemic-aware, capability-first trauma coordination** — verifying *who can actually treat the suspected injury* before optimizing travel time, while separating `Confirmed`, `Witness-Reported`, `Sensor-Reported`, `AI-Inferred`, and `Conflicting` signals under human sign-off.
 
-## Slide 2 — The Problem (Verified MoRTH 2022 Baseline)
-- **Scale**: According to the Ministry of Road Transport & Highways (**MoRTH 2022**), India recorded **461,312 road accidents** and **168,491 fatalities** nationwide (severity: **36.5 deaths per 100 crashes**), including **64,105 crashes** in Tamil Nadu alone.
-- **3 Operational Breakdowns During the Golden Hour**:
-  1. Siloed CCTV, sensor, and bystander alerts conflict or duplicate.
-  2. Nearest-first dispatch sends a Basic Life Support (BLS) unit or general clinic without CT/Neuro ICU, forcing fatal secondary transfers.
-  3. Unchecked AI tools hallucinate crash confirmation or diagnoses from incomplete data.
+## Slide 2 — Three Concrete Differentiators
+1. **Capability-First Dispatch Override**: Mandatory equipment & crew eligibility gates run *before* OSRM routing — rejecting closer BLS units (`TN-30-SIM-BLS`) in favor of qualified ALS/CCT units (`TN-30-SIM-ALS` / `TN-30-SIM-CCT`).
+2. **Verified-Readiness-Only Hospital Matching (30-Min TTL)**: Discovers real OpenStreetMap hospitals without ever guessing specialties from facility names; enforces a `1800s` freshness window and fails safe (`NO_SUITABLE_HOSPITAL`) when readiness stales.
+3. **Zero-Hallucination Clinical Intelligence**: Emits preliminary concerns (`POSSIBLE_HEAD_INJURY`) tied strictly to source observations while keeping unmeasured vitals marked **`UNKNOWN`**.
 
-## Slide 3 — Solution Overview: Epistemic & Safety First
-- **Visible Epistemic Separation**: `Confirmed` vs `Witness-Reported` vs `Sensor-Reported` vs `AI-Inferred` vs `Conflicting`.
-- **Non-Diagnostic Injury Support**: Surfaces preliminary concerns (*Possible Head Injury*) backed strictly by cited cues while keeping unmeasured vitals marked **`UNKNOWN`**.
-- **Capability-First Routing + Human Control**: Authorized reviewers approve merges, dispatch reservations, and hospital pre-alerts into an immutable `AuditLog`.
+## Slide 3 — The Problem & Verified Baseline (MoRTH 2022)
+- According to India's **Ministry of Road Transport & Highways (MoRTH 2022)** official dataset:
+  - **461,312** road accidents and **168,491** fatalities nationwide (**36.5 deaths per 100 crashes**).
+  - **64,105** accidents and **17,884** fatalities in **Tamil Nadu** alone.
+- **Coordination Gap**: Fragmented CCTV/IoT/bystander inputs, missing handover context, and unverified facility readiness waste precious Golden Hour minutes.
 
-## Slide 4 — System Architecture & Open Data Integration
-- Multi-source Ingestion (`YOLOv8n + ByteTrack`, IoT Simulator, Privacy-Masked Witness Reports) → `EvidenceFusionEngine` → `InjuryIntelligenceEngine` → `AmbulanceMatchingEngine` + `HospitalMatchingEngine` → **OpenStreetMap Overpass** + **OSRM Road Network Routing** + **Nominatim** → **1-Page SBAR Handover**.
-- Pure `$0` open-source & public open-data stack.
+## Slide 4 — The Solution: CrashCare AI Platform
+- Single command workflow built for **EMS Dispatchers, Paramedics, Hospital Trauma Coordinators, and Clinical Reviewers**:
+  - Ingests CCTV (`YOLOv8n`), IoT crash sensors, and privacy-masked witness reports (`/witness` mobile page + webhooks).
+  - Produces canonical multi-source fusion proposals, non-diagnostic injury intelligence, capability-first ambulance & hospital rankings, OSRM routes, and a structured **SBAR Emergency Handover**.
 
-## Slide 5 — Innovation 1: Canonical Multi-Source Correlation & Conflict Preservation
-- Weighted compatibility scoring (`Geo 30% + Time 25% + Category 20% + Quality 15% + Corroboration 10%`) with canonical unordered pair deduplication (`min_id < max_id`).
-- Explains *why* signals align (`increasing_factors`) and preserves conflicts rather than hiding disagreement.
+## Slide 5 — How It Works & Live Context Architecture
+- **Multi-Source Fusion**: Weighted compatibility (`Geo 30% + Time 25% + Category 20% + Quality 15% + Corroboration 10%`) with canonical unordered pair deduplication (`min_id < max_id`).
+- **Live Context Layer (`SIMULATION | HYBRID | LIVE-CONTEXT`)**: Combines simulated emergency telemetry with real keyless APIs — **Open-Meteo** weather risk, **OSRM** road-network geometry/ETA, **Nominatim** 1 req/s privacy-safe reverse geocoding, **OSM Overpass** roads/POI/hospitals, and **MoRTH 2022** state/location baseline — with 3–5s timeouts, SQLite caching, circuit breakers, and `FALLBACK` resilience.
 
-## Slide 6 — Innovation 2: Capability-First Ambulance Override (Hero Scenario)
-- Salem NH-44 two-wheeler crash (`6.92g` impact + unconscious witness report):
-- **Excludes closer BLS unit** (`TN-30-SIM-BLS`, lacking airway kit & cardiac monitor) and recommends **ALS unit `TN-30-SIM-ALS`** with OSRM route + ETA explanation.
+## Slide 6 — Hero Walkthrough (Salem NH-44 Case Study)
+- Simulated NH-44 motorcycle crash (`6.92g` IoT telemetry + witness report of unconscious rider):
+  - Flags `POSSIBLE_HEAD_INJURY`, requires `ALS`, marks 6 unmeasured vital/clinical items `UNKNOWN`.
+  - Excludes closer BLS unit (`0.47 km` via OSRM, missing airway kit/monitor/paramedic) → recommends qualified ALS (`1.80 km / 2.93 min` OSRM estimate).
+  - Matches **Salem Verified Neuro Trauma Centre** (CT, Neurosurgery, Neuro ICU fresh within TTL) → generates SBAR Handover with explicit human approval gates.
 
-## Slide 7 — Innovation 3: Verified Hospital Readiness + 30-Min TTL Freshness
-- Real OpenStreetMap discovery identifies mapped hospitals without guessing capabilities from their name.
-- Matches **Salem Verified Neuro Trauma Centre** on verified CT imaging, neurosurgery, and Neuro ICU readiness within an enforced **1800s (30 min)** freshness window; safely triggers **`NO_SUITABLE_HOSPITAL`** if readiness expires until re-verified.
+## Slide 7 — Proven Results & Safety Testing
+- **88 / 88** backend `pytest` unit + integration cases passing (`test_live_context_adapters.py` through module foundation/CV/IoT/fusion/dispatch/hospital suites), offline-safe.
+- **TypeScript + Next.js production build**: exit `0` across 12 views + mobile `/witness` route.
+- Proven deterministic Hero reset latency, mocked outage graceful degradation, and safe-failure `NO_SUITABLE_AMBULANCE` / `NO_SUITABLE_HOSPITAL` refusal tests (`docs/TEST_RESULTS.md`).
 
-## Slide 8 — Verification & Results
-- **82 / 82** automated backend `pytest` cases passing (foundation, YOLOv8 CV, 7 IoT scenarios, fusion safety invariants, BLS/ALS exclusions, hospital staleness, Salem/Coimbatore geography).
-- `next typecheck` & `next build` exit `0` across 12 views, Dark/Light Ops UI, real OSM slippy-tile basemap, and Story Mode.
-
-## Slide 9 — Honest Scope, Next Steps & Team
-- Clearly separates **SIMULATION** records and **MoRTH 2022** historical benchmarks from live municipal EMS feeds.
-- **Next Deployment Path**: HL7 FHIR hospital bed feeds, AIS 140 vehicle crash telematics integration, and district-level Tamil Nadu EMS CAD trials.
+## Slide 8 — Real-World Feasibility, Cost & Deployment Roadmap
+- **PoC Cost = \$0**: Pure open-source stack + free/keyless open geospatial APIs; optional keyed upgrades (`TomTom/HERE`, `data.gov.in`, `ABDM HFR`) plug in cleanly via adapter registry.
+- **Next Steps**: Self-hosted India OSRM instance, signed AIS-140 / MQTT ambulance telemetry, and district hospital readiness webhook/HL7 FHIR feeds in Tamil Nadu.
 - **Team**: Gowtham SP · Samvreth G · Vishnu Varman V · Alex Angelo.

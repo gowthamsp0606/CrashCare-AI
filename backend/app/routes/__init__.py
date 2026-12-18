@@ -13,6 +13,7 @@ from backend.app.routes import (
     hospitals,
     incidents,
     intelligence,
+    simulation,
 )
 
 api_router = APIRouter()
@@ -26,5 +27,6 @@ api_router.include_router(external_data.router)
 api_router.include_router(analytics.router)
 api_router.include_router(cctv.router)
 api_router.include_router(intelligence.router)
+api_router.include_router(simulation.router)
 
 __all__ = ["api_router"]

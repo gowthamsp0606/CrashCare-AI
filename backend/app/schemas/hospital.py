@@ -185,6 +185,7 @@ class HospitalReadinessResponse(BaseModel):
     ed_status: str
     freshness_state: str
     age_seconds: Optional[float] = None
+    ttl_seconds: Optional[int] = None
     is_simulation: bool
     availability: Optional[HospitalAvailabilityRead] = None
     freshness_note: str

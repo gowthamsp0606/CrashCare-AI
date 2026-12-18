@@ -941,6 +941,7 @@ export interface HospitalReadinessResponse {
   ed_status: string;
   freshness_state: CapabilityState | string;
   age_seconds: number | null;
+  ttl_seconds?: number | null;
   is_simulation: boolean;
   availability: HospitalAvailabilityRead | null;
   freshness_note: string;
@@ -1017,7 +1018,40 @@ export interface HospitalRecommendationResponse {
   hospital_response_status: string;
   selected_hospital_id: number | null;
   active_alert_id: string | null;
+  availability_ttl_seconds?: number | null;
   explanation_summary: string;
+}
+
+export interface HeroResetResponse {
+  status: string;
+  simulation_notice: string;
+  cleanup: Record<string, number>;
+  hero_incident_id: number;
+  urgency_flag: string;
+  injury_concerns: string[];
+  recommended_ambulance: string | null;
+  excluded_closer_ambulance: string;
+  dispatch_status: string | null;
+  recommended_hospital: string | null;
+  pre_alert_id: string | null;
+  pre_alert_status: string | null;
+  handover_id: string;
+  hospital_handover_status: string | null;
+  readiness_verified_at: string;
+  readiness_ttl_seconds: number;
+  hero_hospital_id: number;
+  seeded_fleet_count: number;
+  seeded_hospital_count: number;
+}
+
+export interface SafeFailureResponse {
+  status: string;
+  simulation_notice: string;
+  incident_id: number;
+  ambulance_status: string;
+  hospital_status: string;
+  ambulance_explanation: string;
+  hospital_explanation: string;
 }
 
 export interface HospitalPreAlertRead {

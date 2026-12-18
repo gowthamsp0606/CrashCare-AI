@@ -248,6 +248,7 @@ def recommend_hospitals_for_incident(
         "hospital_response_status": valid_active_alert.status if valid_active_alert else "NOT_SENT",
         "selected_hospital_id": valid_active_alert.hospital_id if valid_active_alert is not None else None,
         "active_alert_id": valid_active_alert.id if valid_active_alert else None,
+        "availability_ttl_seconds": (settings or get_settings()).hospital_availability_stale_seconds,
         "explanation_summary": summary.explanation_summary,
     }
 

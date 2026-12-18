@@ -88,8 +88,10 @@ export function LiveIncidentsView() {
   const [replay, setReplay] = useState<FusionReplayResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
   const [runningMatch, setRunningMatch] = useState<'amb' | 'hosp' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const detailReqIdRef = React.useRef(0);
 
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('ALL');
@@ -137,28 +139,51 @@ export function LiveIncidentsView() {
   const selectedIncident: IncidentRead | undefined = incidents.find((i) => i.id === selectedIncidentId);
 
   const loadSelectedDetail = useCallback(async (incId: number) => {
+    const reqId = ++detailReqIdRef.current;
     setDetailLoading(true);
+    setDetailError(null);
+    setSelectedRealGeo(null);
     try {
-      const [intel, amb, hosp, rGeo, ho, hHo] = await Promise.all([
-        crashcareService.getIncidentIntelligence(incId).catch(() => null),
+      const intelPromise = crashcareService.getIncidentIntelligence(incId);
+      const [intel, amb, hosp, ho, hHo] = await Promise.all([
+        intelPromise.catch((err) => {
+          if (detailReqIdRef.current === reqId) {
+            setDetailError(err instanceof Error ? err.message : 'Unable to load incident intelligence');
+          }
+          return null;
+        }),
         crashcareService.getDispatchRecommendation(incId).catch(() => null),
         crashcareService.getHospitalRecommendation(incId).catch(() => null),
-        crashcareService
-          .getIncidentRealGeography(incId, { limit: 15, include_osrm_routes: false })
-          .catch(() => null),
         crashcareService.getIncidentHandover(incId).catch(() => null),
         crashcareService.getHospitalHandover(incId).catch(() => null),
       ]);
+      if (detailReqIdRef.current !== reqId) return;
       setSelectedIntel(intel);
       setSelectedAmbRec(amb);
       setSelectedHospRec(hosp);
-      setSelectedRealGeo(rGeo);
       setSelectedHandover(ho);
       setSelectedHospHandover(hHo);
     } finally {
-      setDetailLoading(false);
+      if (detailReqIdRef.current === reqId) {
+        setDetailLoading(false);
+      }
     }
   }, []);
+
+  // Lazy-load heavy real-geography nearby hospitals only when Location tab is opened
+  useEffect(() => {
+    if (!selectedIncidentId || incidentTab !== 'location' || selectedRealGeo) return;
+    let active = true;
+    crashcareService
+      .getIncidentRealGeography(selectedIncidentId, { limit: 15, include_osrm_routes: false })
+      .then((res) => {
+        if (active) setSelectedRealGeo(res);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [selectedIncidentId, incidentTab, selectedRealGeo]);
 
   useEffect(() => {
     setGeoAddress(null);
@@ -800,8 +825,14 @@ export function LiveIncidentsView() {
                 </div>
               </Card>
 
-              {detailLoading && !selectedIntel ? (
+              {detailLoading ? (
                 <LoadingState message={`Loading Incident #${selectedIncident.id} intelligence...`} />
+              ) : detailError && !selectedIntel ? (
+                <ErrorState
+                  title={`Unable to Load Incident #${selectedIncident.id}`}
+                  message={detailError}
+                  onRetry={() => void loadSelectedDetail(selectedIncident.id)}
+                />
               ) : (
                 <>
                   {/* SECTION A: INCIDENT OVERVIEW */}

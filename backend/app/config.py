@@ -209,7 +209,7 @@ class Settings(BaseModel):
             dispatch_weight_crew=float(os.getenv("DISPATCH_WEIGHT_CREW", "0.20")),
             dispatch_weight_travel_time=float(os.getenv("DISPATCH_WEIGHT_TRAVEL_TIME", "0.20")),
             dispatch_weight_freshness=float(os.getenv("DISPATCH_WEIGHT_FRESHNESS", "0.10")),
-            hospital_availability_stale_seconds=int(os.getenv("HOSPITAL_AVAILABILITY_STALE_SECONDS", "900")),
+            hospital_availability_stale_seconds=int(os.getenv("HOSPITAL_AVAILABILITY_STALE_SECONDS", "1800")),
             hospital_weight_capability=float(os.getenv("HOSPITAL_WEIGHT_CAPABILITY", "0.30")),
             hospital_weight_facility=float(os.getenv("HOSPITAL_WEIGHT_FACILITY", "0.20")),
             hospital_weight_acceptance=float(os.getenv("HOSPITAL_WEIGHT_ACCEPTANCE", "0.15")),

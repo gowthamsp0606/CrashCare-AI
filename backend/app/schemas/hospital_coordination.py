@@ -92,6 +92,7 @@ class HospitalRecommendationResponse(BaseModel):
     hospital_response_status: str
     selected_hospital_id: Optional[int] = None
     active_alert_id: Optional[str] = None
+    availability_ttl_seconds: Optional[int] = None
     explanation_summary: str
 
 

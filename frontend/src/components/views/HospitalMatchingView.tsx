@@ -69,6 +69,7 @@ export function HospitalMatchingView() {
   const [previewRoute, setPreviewRoute] = useState<RouteQueryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [matching, setMatching] = useState(false);
+  const [reverifying, setReverifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [dialog, setDialog] = useState<{
@@ -567,6 +568,39 @@ export function HospitalMatchingView() {
                 {matching ? 'Matching...' : 'Run Matching'}
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  setReverifying(true);
+                  try {
+                    const updated = await crashcareService.reverifySimulationHospitals();
+                    pushToast({
+                      title: 'Simulation Readiness Re-verified',
+                      message: `Refreshed verification timestamps for ${updated.length} hospital(s).`,
+                      tone: 'success',
+                    });
+                    if (selectedIncidentId) {
+                      await crashcareService.recommendHospitals(selectedIncidentId);
+                    }
+                    await refreshGlobalState();
+                  } catch (err) {
+                    pushToast({
+                      title: 'Re-verification Failed',
+                      message: err instanceof Error ? err.message : 'Unable to refresh hospital readiness',
+                      tone: 'error',
+                    });
+                  } finally {
+                    setReverifying(false);
+                  }
+                })();
+              }}
+              disabled={reverifying}
+              className="cc-btn-teal text-xs py-2"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${reverifying ? 'animate-spin' : ''}`} />
+              {reverifying ? 'Re-verifying...' : 'Re-verify Readiness'}
+            </button>
           </div>
         }
       />
@@ -588,6 +622,31 @@ export function HospitalMatchingView() {
       )}
 
       {error && <ErrorState message={error} onRetry={() => void loadHospitalData()} />}
+
+      {/* Visible Readiness Freshness Indicator */}
+      {(() => {
+        const refTs = recHosp?.last_update_timestamp || hospitals.find((h) => h.is_simulation)?.availability?.last_updated_at || hospitals.find((h) => h.is_simulation)?.last_verified_at;
+        const ttlMin = Math.round((recommendation?.availability_ttl_seconds ?? 1800) / 60);
+        const ageMin = refTs ? Math.max(0, Math.round((Date.now() - new Date(refTs).getTime()) / 60000)) : null;
+        const staleDetected = recHosp?.freshness_state === 'STALE_INFORMATION' || (ageMin !== null && ageMin > ttlMin);
+        return (
+          <div className={`rounded-xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${staleDetected ? 'border-red-300 bg-red-50/70 text-red-900' : 'border-[#B0D4E3] bg-[#E6F3F8]/60 text-deep-navy'}`}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <StatusBadge label={staleDetected ? 'STALE_INFORMATION' : 'READINESS_FRESH'} tone={staleDetected ? 'red' : 'teal'} />
+              <span className="font-medium">
+                {ageMin !== null
+                  ? staleDetected
+                    ? `Readiness verified ${ageMin} min ago — exceeded ${ttlMin} min TTL. Re-verify before dispatch.`
+                    : `Readiness verified ${ageMin === 0 ? '<1' : ageMin} min ago, valid for ${ttlMin} min.`
+                  : `Readiness verification status pending (validity window: ${ttlMin} min).`}
+              </span>
+            </div>
+            {staleDetected && (
+              <span className="text-[11px] font-semibold">Click Re-verify Readiness above to restore verified TTL</span>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Compact 4-Metric Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

@@ -26,6 +26,8 @@ import type {
   HospitalRead,
   HospitalReadinessResponse,
   HospitalRecommendationResponse,
+  HeroResetResponse,
+  SafeFailureResponse,
   IncidentIntelligenceResponse,
   IncidentRead,
   IoTDeviceSummary,
@@ -440,6 +442,21 @@ export const crashcareService = {
     const suffix = q.toString() ? `?${q.toString()}` : '';
     return apiRequest<AccidentStatisticsResponse>(`/api/v1/accident-statistics${suffix}`);
   },
+
+  reverifySimulationHospitals: () =>
+    apiRequest<HospitalRead[]>('/api/v1/hospitals/reverify-simulation', {
+      method: 'POST',
+    }),
+
+  resetAndRunHeroScenario: () =>
+    apiRequest<HeroResetResponse>('/api/v1/simulation/hero/reset', {
+      method: 'POST',
+    }),
+
+  runSafeFailureScenario: () =>
+    apiRequest<SafeFailureResponse>('/api/v1/simulation/safe-failure', {
+      method: 'POST',
+    }),
 
   getDataProvenance: () => apiRequest<DataProvenanceResponse>('/api/v1/data-provenance'),
 };

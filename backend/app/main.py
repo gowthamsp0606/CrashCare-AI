@@ -24,22 +24,12 @@ logger = logging.getLogger(__name__)
 def _seed_demo_if_empty() -> None:
     """Populate initial demo records in an empty container when AUTO_SEED_DEMO is enabled."""
     try:
-        from backend.app.models.ambulance import Ambulance
-        from backend.app.models.hospital import Hospital
         from backend.app.models.incident import Incident
-        from backend.app.services.accident_dataset_service import ensure_baseline_morth_loaded
-        from simulation.ambulance_scenarios import seed_demo_ambulance_fleet
-        from simulation.hospital_scenarios import seed_demo_hospital_network
-        from simulation.seed_data import run_scenario_a_head_injury
+        from backend.app.services.demo_service import reset_and_run_hero_scenario
 
         with SessionLocal() as db:
-            ensure_baseline_morth_loaded(db)
-            if db.query(Ambulance).count() == 0:
-                seed_demo_ambulance_fleet(db)
-            if db.query(Hospital).count() == 0:
-                seed_demo_hospital_network(db)
             if db.query(Incident).count() == 0:
-                run_scenario_a_head_injury(db)
+                reset_and_run_hero_scenario(db)
     except Exception as exc:  # pragma: no cover - defensive startup guard
         logger.warning("Optional AUTO_SEED_DEMO skipped: %s", exc)
 

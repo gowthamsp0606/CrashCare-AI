@@ -18,6 +18,7 @@ from backend.app.schemas.hospital import (
     HospitalReadinessResponse,
     HospitalUpdateRequest,
 )
+from backend.app.services.demo_service import reverify_hospital_readiness
 from backend.app.services.hospital_service import (
     get_hospital_or_404,
     get_hospital_readiness,
@@ -139,6 +140,32 @@ def post_hospital_availability(
         payload=payload,
         actor=actor,
     )
+
+
+@router.post(
+    "/reverify-simulation",
+    response_model=List[HospitalRead],
+    summary="Re-verify simulation hospital readiness timestamps cleanly",
+)
+def post_reverify_simulation_hospitals(
+    db: Session = Depends(get_db),
+) -> List[Hospital]:
+    """Refresh verified timestamps for simulation hospitals so demo readiness stays fresh."""
+    return reverify_hospital_readiness(db=db, hospital_id=None, actor="simulation_reverify", simulation_only=True)
+
+
+@router.post(
+    "/{hospital_id}/reverify",
+    response_model=HospitalRead,
+    summary="Re-verify a hospital's clinical readiness timestamp (authorized)",
+)
+def post_reverify_single_hospital(
+    hospital_id: int,
+    actor: str = Depends(require_authorized_reviewer),
+    db: Session = Depends(get_db),
+) -> Hospital:
+    """Refresh readiness freshness timestamp for a single verified hospital."""
+    return reverify_hospital_readiness(db=db, hospital_id=hospital_id, actor=actor, simulation_only=False)[0]
 
 
 @router.get(

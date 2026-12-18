@@ -248,6 +248,74 @@ export function SimulationCentreView() {
       <SectionHeader
         title="Simulation Lab"
         subtitle="Launch reproducible simulation scenarios through live FastAPI ingestion, fusion, injury intelligence, and coordination pipelines."
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                void (async () => {
+                  setBusy(true);
+                  try {
+                    const res = await crashcareService.resetAndRunHeroScenario();
+                    setLastExecution(res as unknown as Record<string, unknown>);
+                    appendLog(`HERO RESET GREEN: Incident #${res.hero_incident_id} -> ${res.recommended_ambulance} -> ${res.recommended_hospital}`);
+                    pushToast({
+                      title: 'Hero Scenario Reset (GREEN)',
+                      message: `Incident #${res.hero_incident_id}: ${res.recommended_ambulance} -> ${res.recommended_hospital}`,
+                      tone: 'success',
+                    });
+                    await refreshGlobalState();
+                  } catch (err) {
+                    pushToast({
+                      title: 'Hero Reset Failed',
+                      message: err instanceof Error ? err.message : 'Unable to reset simulation scenario',
+                      tone: 'error',
+                    });
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+              className="cc-btn-teal text-xs py-2"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {busy ? 'Resetting...' : 'Reset & Run Hero Scenario'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                void (async () => {
+                  setBusy(true);
+                  try {
+                    const res = await crashcareService.runSafeFailureScenario();
+                    setLastExecution(res as unknown as Record<string, unknown>);
+                    appendLog(`SAFE-FAILURE ESCALATION: Incident #${res.incident_id} -> ${res.ambulance_status} / ${res.hospital_status}`);
+                    pushToast({
+                      title: 'Safe-Failure Scenario Triggered',
+                      message: `${res.ambulance_status} & ${res.hospital_status} demonstrated cleanly.`,
+                      tone: 'warning',
+                    });
+                    await refreshGlobalState();
+                  } catch (err) {
+                    pushToast({
+                      title: 'Safe-Failure Run Failed',
+                      message: err instanceof Error ? err.message : 'Unable to run safe-failure scenario',
+                      tone: 'error',
+                    });
+                  } finally {
+                    setBusy(false);
+                  }
+                })();
+              }}
+              className="cc-btn-secondary text-xs py-2"
+            >
+              <Radio className="h-3.5 w-3.5" />
+              Safe-Failure Escalation
+            </button>
+          </div>
+        }
       />
 
       <SafetyNoticeBanner

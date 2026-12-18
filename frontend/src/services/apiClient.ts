@@ -133,6 +133,8 @@ interface RequestOptions {
   isFormData?: boolean;
   includeAdminToken?: boolean;
   adminTokenOverride?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
 }
 
 export async function apiRequest<T>(
@@ -153,6 +155,17 @@ export async function apiRequest<T>(
     headers['X-Admin-Token'] = token;
   }
 
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? 15000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (options.signal) {
+    if (options.signal.aborted) {
+      controller.abort();
+    } else {
+      options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -164,8 +177,18 @@ export async function apiRequest<T>(
           ? JSON.stringify(options.body)
           : undefined,
       cache: 'no-store',
+      signal: controller.signal,
     });
   } catch (networkErr) {
+    clearTimeout(timer);
+    if (networkErr instanceof DOMException && networkErr.name === 'AbortError') {
+      throw new ApiError(
+        `Request timed out after ${Math.round(timeoutMs / 1000)}s.`,
+        408,
+        'AbortError',
+        normalizedEndpoint
+      );
+    }
     throw new ApiError(
       `Unable to reach CrashCare backend at ${baseUrl}. Ensure FastAPI is running and CORS permits this origin.`,
       0,
@@ -173,6 +196,7 @@ export async function apiRequest<T>(
       normalizedEndpoint
     );
   }
+  clearTimeout(timer);
 
   const rawText = await response.text();
   let parsed: unknown = null;

@@ -60,6 +60,8 @@ export function OverviewView() {
     setActiveSection,
     setSelectedIncidentId,
     openIncidentWorkspace,
+    pushToast,
+    refreshGlobalState,
     health,
     refreshNonce,
   } = useCommandCentre();
@@ -78,6 +80,7 @@ export function OverviewView() {
   const [regions, setRegions] = useState<RegionPreset[]>([]);
   const [activeRegionCode, setActiveRegionCode] = useState<string>('SALEM');
   const [refreshingExternal, setRefreshingExternal] = useState(false);
+  const [resettingHero, setResettingHero] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -353,6 +356,37 @@ export function OverviewView() {
             >
               <RefreshCw className={`h-3.5 w-3.5 ${refreshingExternal ? 'animate-spin' : ''}`} />
               {refreshingExternal ? 'Syncing OSM...' : 'Refresh Map'}
+            </button>
+            <button
+              type="button"
+              disabled={resettingHero}
+              onClick={() => {
+                void (async () => {
+                  setResettingHero(true);
+                  try {
+                    const res = await crashcareService.resetAndRunHeroScenario();
+                    setSelectedIncidentId(res.hero_incident_id);
+                    pushToast({
+                      title: 'Hero Scenario Reset (GREEN)',
+                      message: `Incident #${res.hero_incident_id}: ${res.recommended_ambulance} -> ${res.recommended_hospital}`,
+                      tone: 'success',
+                    });
+                    await refreshGlobalState();
+                  } catch (err) {
+                    pushToast({
+                      title: 'Hero Reset Failed',
+                      message: err instanceof Error ? err.message : 'Unable to reset simulation scenario',
+                      tone: 'error',
+                    });
+                  } finally {
+                    setResettingHero(false);
+                  }
+                })();
+              }}
+              className="cc-btn-primary text-xs py-2"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${resettingHero ? 'animate-spin' : ''}`} />
+              {resettingHero ? 'Resetting...' : 'Reset Hero Demo'}
             </button>
             <button
               type="button"
